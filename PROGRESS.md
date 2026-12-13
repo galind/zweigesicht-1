@@ -4,6 +4,20 @@ Updated 13 December 2026. Setup: [README](README.md). Technical reference:
 [architecture](docs/LOCAL_ARCHITECTURE.md). Current review:
 [repository review and evidence boundaries](docs/REPOSITORY_REVIEW.md).
 
+## Twin-barrel illustration — 13 December 2026
+
+On `codex/twin-barrels` from develop `c94ff26` (merged #39). The two arbors,
+keyed wheels and screws now rotate with an assumed equal release. Both schematic
+springs flex with [bounded twist and inner slip](docs/POWER_SOURCE_STUDY.md).
+No winding, setting, shock interaction or source asset changes. Vercel Git
+deployment is disabled for this branch.
+
+Local focused verification passed all 15 running-movement tests, including
+sampled sections of the shipped mesh, plus TypeScript and changed-file lint.
+Next steps are GitHub CI after authorized push, visual and performance review on
+devices, mechanical review of the assumptions and remaining release gates.
+No publication or full-solid clearance qualification.
+
 ## Explorer-only release candidate — 13 December 2026
 
 Based on develop at `d39213b`. The assembled Explorer retains its animation,

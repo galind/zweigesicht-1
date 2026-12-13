@@ -6,9 +6,13 @@ import settings from '../../../assets/authored/running-movement.json' with { typ
 
 export const MOVEMENT = {
   ...specification,
-  // Authored partial display scope; source membership and assumptions are recorded
-  // separately from generated escapement geometry. All packets share E and clock.
-  packets: [...specification.packets, ...settings.displayPackets],
+  // Keep authored display and barrel assumptions separate from generated geometry.
+  packets: [
+    ...specification.packets,
+    ...settings.displayPackets,
+    ...settings.arborPackets,
+  ],
+  mainsprings: settings.mainsprings,
   // Hz counts complete balance oscillations; each has two beats.
   secondsPerCycle: 1 / settings.frequencyHz,
 };
@@ -279,6 +283,72 @@ export class RunningSpring {
   }
 }
 
+/** Both definition-88 instances have local +Z facing world -Z.
+ * Twist a private copy from the original vertices, never the previous frame. */
+class Mainspring {
+  readonly geometry: THREE.BufferGeometry;
+  private readonly source: THREE.BufferGeometry;
+  private readonly mesh: THREE.Mesh;
+  private readonly drumRatio: number;
+  private readonly weights: Float32Array;
+  private last = NaN;
+
+  constructor(mesh: THREE.Mesh, drumRatio: number) {
+    this.mesh = mesh;
+    this.drumRatio = drumRatio;
+    this.source = mesh.geometry;
+    this.geometry = this.source.clone();
+    const p = this.source.getAttribute('position');
+    this.weights = new Float32Array(2 * p.count);
+    // Keep both terminal bands rigid. See the measured end faces in the study.
+    for (let i = 0; i < p.count; i++) {
+      const r = Math.hypot(p.getX(i), p.getY(i));
+      const u = THREE.MathUtils.clamp((r - 1.8) / 3.2, 0, 1);
+      this.weights[2 * i] = 1 - u * u * (3 - 2 * u);
+      this.weights[2 * i + 1] = r ? (-6 * u * (1 - u)) / (3.2 * r) : 0;
+    }
+  }
+
+  restore() {
+    this.mesh.geometry = this.source;
+  }
+
+  update(q: number) {
+    this.mesh.geometry = this.geometry;
+    // Follow the arbor exactly for 15°, then ease into slip over 10°.
+    // The short CAD strip cannot store unlimited relative turns.
+    const extra = Math.min(10, Math.max(0, q - 15));
+    const twist = -(Math.min(q, 15) + extra * (1 - extra / 20)) * RAD;
+    const drum = -((this.drumRatio * q) % 360) * RAD;
+    const phase = this.drumRatio ? q : twist;
+    if (phase === this.last) return;
+    this.last = phase;
+    const p = this.source.getAttribute('position');
+    const n = this.source.getAttribute('normal');
+    const position = this.geometry.getAttribute('position');
+    const normal = this.geometry.getAttribute('normal');
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i);
+      const a = drum + twist * this.weights[2 * i];
+      const c = Math.cos(a), s = Math.sin(a);
+      position.setXYZ(i, c * x - s * y, s * x + c * y, p.getZ(i));
+      // Inverse transpose of the radial twist, including angular shear.
+      const shear =
+        twist * this.weights[2 * i + 1] * (x * n.getY(i) - y * n.getX(i));
+      const nx = n.getX(i) - shear * x, ny = n.getY(i) - shear * y, nz = n.getZ(i);
+      const length = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      normal.setXYZ(
+        i,
+        (c * nx - s * ny) / length,
+        (s * nx + c * ny) / length,
+        nz / length,
+      );
+    }
+    position.needsUpdate = normal.needsUpdate = true;
+    this.geometry.boundingBox = this.geometry.boundingSphere = null;
+  }
+}
+
 /** One controller per loaded movement. Scene parents remain untouched. */
 export class RunningMovement {
   readonly clock = new MovementClock();
@@ -299,6 +369,7 @@ export class RunningMovement {
     base: THREE.Matrix4;
     packet: (typeof MOVEMENT.packets)[number];
   }[] = [];
+  private readonly coils: Mainspring[];
   private readonly springMesh: THREE.Mesh;
   private readonly forkMesh: THREE.Mesh;
   private readonly sourceSpring: THREE.BufferGeometry;
@@ -321,6 +392,11 @@ export class RunningMovement {
     const spring = meshes.get(MOVEMENT.spring.id),
       fork = meshes.get(MOVEMENT.fork.id);
     if (!spring || !fork) throw Error('Running movement geometry missing');
+    this.coils = MOVEMENT.mainsprings.map(({ id, drumRatio }) => {
+      const mesh = meshes.get(id);
+      if (!mesh) throw Error(`Missing mainspring: ${id}`);
+      return new Mainspring(mesh, drumRatio);
+    });
     this.springMesh = spring;
     this.forkMesh = fork;
     this.sourceSpring = spring.geometry;
@@ -336,6 +412,7 @@ export class RunningMovement {
       entry.mesh.matrix.copy(entry.base);
       entry.mesh.matrixWorldNeedsUpdate = true;
     }
+    for (const coil of this.coils) coil.restore();
     this.springMesh.geometry = this.sourceSpring;
     this.forkMesh.geometry = this.sourceFork;
     this.active = false;
@@ -367,6 +444,9 @@ export class RunningMovement {
         .multiply(entry.reference);
       entry.mesh.matrixWorldNeedsUpdate = true;
     }
+    const [num, den] = settings.arborPackets[0].ratio;
+    const q = (this.pose.escape * num) / den;
+    for (const coil of this.coils) coil.update(q);
     this.spring.update(this.pose.balance);
     this.springMesh.geometry = this.spring.geometry;
     this.forkMesh.geometry = this.fork;
@@ -398,6 +478,7 @@ export class RunningMovement {
     this.restore();
     this.clock.suspend();
     this.hands.dispose();
+    for (const coil of this.coils) coil.geometry.dispose();
     this.spring.geometry.dispose();
     this.fork.dispose();
     this.dead = true;
