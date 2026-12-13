@@ -34,7 +34,8 @@ assert.equal(contacts.length, 9);
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH });
 const report = { base, stage, headless: true, checks: [], errors: [] };
 try {
-  for (const route of ["/", "/workshop?mode=easy", "/bench?inspect=1"]) {
+  {
+    const route = "/";
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.on("pageerror", (e) => report.errors.push(String(e)));
     await page.goto(base + route, { waitUntil: "networkidle" });
@@ -107,7 +108,7 @@ try {
       checks.every((c) => c.maxError < 1e-12),
       JSON.stringify(checks),
     );
-    if (route === "/") {
+    {
       await page.screenshot({ path: path.join(out, "homepage.png") });
       for (const pair of contacts) {
         const center = pair.commonBoundsWorldMm[0].map(
@@ -135,7 +136,7 @@ try {
   }
   assert.deepEqual(report.errors, []);
   console.log(
-    `${stage}: ${report.checks.length} live transform checks across explorer, Workshop and bench passed`,
+    `${stage}: ${report.checks.length} live transform checks in Explorer passed`,
   );
 } finally {
   await fs.writeFile(path.join(out, "report.json"), JSON.stringify(report, null, 2));

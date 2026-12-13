@@ -175,8 +175,6 @@ Matplotlib 3.11.1 installation; no application dependency or CAD lock was change
 node --test tests/*.test.mjs
 node scripts/cad/review-runtime.mjs
 node scripts/cad/review-wheel-contact.mjs
-node scripts/play/validate-inventory.mjs
-node scripts/play/fixed-access-check.mjs
 ```
 
 All probe outputs go to ignored `artifacts/wheel-contact/`. A complete survey is

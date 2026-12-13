@@ -59,9 +59,6 @@ jobs:
       - name: Run automated tests
         run: node --test tests/*.test.mjs
 
-      - name: Validate Workshop inventory
-        run: node scripts/play/validate-inventory.mjs
-
       - name: Type-check
         run: npm --prefix explorer run typecheck
 
@@ -70,6 +67,15 @@ jobs:
 
       - name: Build production output
         run: npm --prefix explorer run build
+
+      - name: Verify the animated movement and retired routes
+        run: |
+          npm --prefix explorer start -- --hostname 127.0.0.1 --port 4176 &
+          trap 'kill "$!"' EXIT
+          url=http://127.0.0.1:4176
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$url/" -o /dev/null
+          node scripts/review/check-staging.mjs "$url"
+          node explorer/scripts/check-seo.mjs "$url"
 
       - name: Build Vercel output
         run: npm --prefix explorer run build:vercel

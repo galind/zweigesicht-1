@@ -1,10 +1,24 @@
 # Current project status
 
-Updated 1 November 2026. Setup: [README](README.md). Technical reference:
+Updated 13 December 2026. Setup: [README](README.md). Technical reference:
 [architecture](docs/LOCAL_ARCHITECTURE.md). Current review:
 [repository review and evidence boundaries](docs/REPOSITORY_REVIEW.md).
 
-## Integration and next action
+## Explorer-only release candidate — 13 December 2026
+
+Based on develop at `d39213b`. The assembled Explorer retains its animation,
+local-time hands and inspection controls. Workshop and first-person Bench have
+been removed, including their routes, entry UI, asset preparation and delivery.
+Existing source records and historical reviews remain for traceability.
+Vercel Git deployment is disabled for `codex/explorer-only`.
+
+Local static checks cover TypeScript, lint, changed JavaScript syntax and diff
+whitespace. GitHub CI must verify tests, both builds, the served movement hash
+and retired URLs. Run Staging delivery after the candidate reaches UAT.
+Device, accessibility, deployment, mechanical review and distribution approval
+remain subject to the [release gates](docs/RELEASE_GATES.md).
+
+## Previous integration record — 1 November 2026
 
 Started clean at fetched `develop` / HEAD `9f67bdb56218bd947b4ccff3c6a8a2a77032ded3`.
 [PR #36](https://github.com/galind/zweigesicht-1/pull/36) is merged; its final head

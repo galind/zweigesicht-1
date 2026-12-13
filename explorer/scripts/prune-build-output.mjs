@@ -4,7 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /** Only build copies are pruned; local source/reproduction inputs stay intact. */
-export async function pruneBuildOutput(output, { localBench = true } = {}) {
+export async function pruneBuildOutput(output) {
   const models = path.join(output, 'models');
   const read = async (name) =>
     JSON.parse(await fs.readFile(path.join(models, name), 'utf8'));
@@ -54,14 +54,10 @@ export async function pruneBuildOutput(output, { localBench = true } = {}) {
     }
   }
   await fs.rm(path.join(output, 'reference'), { recursive: true, force: true });
-  // Original holder inputs must never survive into a distributable build.
-  for (const name of ['movement.stl', 'dial.stl'])
-    await fs.rm(path.join(output, 'bench-local', name), { force: true });
-  if (!localBench)
-    await fs.rm(path.join(output, 'bench-local'), {
-      recursive: true,
-      force: true,
-    });
+  await fs.rm(path.join(output, 'bench-local'), {
+    recursive: true,
+    force: true,
+  });
   return { removed, runtimeAssets: (await fs.readdir(models)).length };
 }
 
@@ -74,11 +70,5 @@ if (
     '..',
     process.argv[2] ?? 'dist/client',
   );
-  console.log(
-    JSON.stringify(
-      await pruneBuildOutput(output, {
-        localBench: !process.argv.includes('--exclude-local-bench'),
-      }),
-    ),
-  );
+  console.log(JSON.stringify(await pruneBuildOutput(output)));
 }

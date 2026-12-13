@@ -23,6 +23,7 @@ const get = async (path, userAgent = 'Twitterbot') => {
 for (const path of ['/', '/?no3d=1&part=unknown']) {
   const raw = await get(path);
   const html = raw.replace(/<script\b[\s\S]*?<\/script>/gi, '');
+  assert.doesNotMatch(html, /Be a watchmaker|Explore it in first person/i);
   const tags = [...html.matchAll(/<(?:meta|link)\b([^>]+)>/g)].map(
     ([, attrs]) =>
       Object.fromEntries(
@@ -95,19 +96,12 @@ for (const path of ['/', '/?no3d=1&part=unknown']) {
     `PASS ${path}: initial metadata, H1, schema and maker links; no footer`,
   );
 }
-// Social crawlers read the initial head, not client-rendered metadata. Nested
-// route metadata must retain the image and large-card fields on Workshop.
 for (const userAgent of [
   'Twitterbot',
   'facebookexternalhit/1.1',
   'LinkedInBot/1.0',
 ]) {
-  for (const path of [
-    '/',
-    '/?utm_source=share',
-    '/workshop',
-    '/workshop?mode=hard&utm_source=share',
-  ]) {
+  for (const path of ['/', '/?utm_source=share']) {
     const raw = await get(path, userAgent);
     const head = raw.split('</head>')[0];
     const tags = [...head.matchAll(/<(?:meta|link)\b([^>]+)>/g)].map(
@@ -130,28 +124,21 @@ for (const userAgent of [
       );
       return matches[0].content;
     };
-    const workshop = path.startsWith('/workshop');
-    const expectedTitle = workshop
-      ? 'Workshop — Assemble Zweigesicht-1'
-      : title;
-    const expectedDescription = workshop
-      ? 'Assemble the Zweigesicht-1 movement in Easy or Hard mode using the original ML-01 components.'
-      : description;
-    const url = `${origin}${workshop ? '/workshop' : '/'}`;
+    const url = `${origin}/`;
     const canonicals = tags.filter((tag) => tag.rel === 'canonical');
     assert.equal(canonicals.length, 1);
     assert.equal(canonicals[0].href, url);
     assert.equal(meta('og:url'), url);
     assert.equal(meta('og:type'), 'website');
     assert.equal(meta('og:site_name'), 'Marco Lang Zweigesicht-1');
-    assert.equal(meta('description'), expectedDescription);
+    assert.equal(meta('description'), description);
     assert.equal(
       decode(head.match(/<title>([^<]+)<\/title>/)?.[1] || ''),
-      expectedTitle,
+      title,
     );
     for (const prefix of ['og', 'twitter']) {
-      assert.equal(meta(`${prefix}:title`), expectedTitle);
-      assert.equal(meta(`${prefix}:description`), expectedDescription);
+      assert.equal(meta(`${prefix}:title`), title);
+      assert.equal(meta(`${prefix}:description`), description);
       assert.equal(
         meta(`${prefix}:image`),
         `${origin}/images/zweigesicht-1-separated-71ba2d171225.jpg`,
@@ -165,10 +152,6 @@ for (const userAgent of [
     assert.equal(meta('og:image:height'), '1440');
     assert.equal(meta('og:image:type'), 'image/jpeg');
     assert.equal(meta('twitter:card'), 'summary_large_image');
-    if (workshop) {
-      assert.match(meta('robots'), /noindex/);
-      assert.match(meta('robots'), /nofollow/);
-    }
     console.log(
       `PASS ${userAgent} ${path}: complete social card in initial head`,
     );
@@ -196,6 +179,10 @@ assert.equal(
   'social image matches the user-supplied capture',
 );
 for (const path of [
+  '/workshop',
+  '/workshop?mode=hard',
+  '/bench',
+  '/bench-local/movement.glb',
   '/play',
   '/play?mode=hard&utm_source=share',
   '/movement/',

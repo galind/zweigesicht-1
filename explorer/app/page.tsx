@@ -1,7 +1,5 @@
 'use client';
 
-import { BenchInvitation } from '@/components/BenchInvitation';
-import { WorkshopChooser } from '@/components/WorkshopChooser';
 import { InformationPanel } from '@/components/InformationPanel';
 import { makerUrl } from '@/src/content/about';
 import {
@@ -75,7 +73,7 @@ const InspectionPanel = lazy(() => import('@/components/InspectionPanel'));
 
 type Panel =
   | 'menu' | 'more' | 'catalog' | 'about' | 'acknowledgements'
-  | 'explore' | 'separate' | 'dials' | 'options' | 'details' | 'assemble';
+  | 'explore' | 'separate' | 'dials' | 'options' | 'details';
 
 const empty: ViewerSnapshot = {
   ...initialState,
@@ -106,7 +104,6 @@ export default function Home() {
   const exploreButton = useRef<HTMLButtonElement>(null),
     detailButton = useRef<HTMLButtonElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const assembleButton = useRef<HTMLButtonElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const visibleTrigger = (
     selector: string,
@@ -182,20 +179,7 @@ export default function Home() {
     separate = panel === 'separate',
     dials = panel === 'dials',
     options = panel === 'options',
-    details = panel === 'details',
-    assemble = panel === 'assemble';
-  useEffect(() => {
-    if (!__WORKSHOP_ENTRY_ENABLED__) return;
-    const url = new URL(location.href);
-    if (url.searchParams.get('assemble') !== '1') return;
-    url.searchParams.delete('assemble');
-    history.replaceState(
-      history.state,
-      '',
-      `${url.pathname}${url.search}${url.hash}`,
-    );
-    queueMicrotask(() => setPanel('assemble'));
-  }, []);
+    details = panel === 'details';
   useEffect(() => {
     const breakpoint = window.matchMedia('(max-width: 600px)');
     const dismissNavigation = () => {
@@ -419,25 +403,7 @@ export default function Home() {
       <SiteHeader
         className="topbar"
         identityClassName="identity"
-        data-workshop-entry={__WORKSHOP_ENTRY_ENABLED__}
       >
-        <div className="experience-entries">
-          {__WORKSHOP_ENTRY_ENABLED__ && (
-            <WorkshopChooser
-              open={assemble}
-              onOpenChange={(open) => openPanel('assemble', open)}
-              style={panelStyle}
-              finalFocus={assembleButton}
-            >
-              <SheetTrigger
-                ref={assembleButton}
-                className="text-button assemble-trigger site-glass"
-              >
-                Be a watchmaker
-              </SheetTrigger>
-            </WorkshopChooser>
-          )}
-        </div>
         <SiteHeaderActions
           className="header-actions"
           aria-label="Information and settings"
@@ -523,27 +489,6 @@ export default function Home() {
           </SheetContent>
         </Sheet>
       </SiteHeader>
-      <div
-        className="bench-invitation"
-        hidden={Boolean(
-          group ||
-          selected ||
-          s.layout === 'spread' ||
-          menu ||
-          more ||
-          catalog ||
-          about ||
-          acknowledgements ||
-          explore ||
-          separate ||
-          dials ||
-          options ||
-          details ||
-          assemble,
-        )}
-      >
-        <BenchInvitation />
-      </div>
       <section className="workspace" aria-label="Movement explorer">
         <div
           className="stage"

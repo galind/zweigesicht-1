@@ -2,8 +2,7 @@
   "schemaVersion": 1,
   "evidence": [
     "explorer/public/models/assembly-manifest.json",
-    "assets/authored/explosion.json",
-    "assets/authored/play-manifest.json"
+    "assets/authored/explosion.json"
   ],
   "decision": "Owner-directed assembly configuration: case-mounting clamps and their fastening screws require a case; the two radial central-dial retaining screws and thin brass dial washer require the central dial. Washer visibility requested 2026-10-27. Preserve original source geometry and poses.",
   "caseMounts": [

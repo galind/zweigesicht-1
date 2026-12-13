@@ -48,15 +48,6 @@ function pageMetadata(
 
 export const homepageMetadata = pageMetadata(title, description, '/');
 
-export const workshopMetadata: Metadata = {
-  ...pageMetadata(
-    'Workshop — Assemble Zweigesicht-1',
-    'Assemble the Zweigesicht-1 movement in Easy or Hard mode using the original ML-01 components.',
-    '/workshop',
-  ),
-  robots: { index: false, follow: false },
-};
-
 export const websiteSchema = {
   '@context': 'https://schema.org',
   '@graph': [
