@@ -1,6 +1,10 @@
 import { partLabel, type Part } from './catalog';
 const maker = 'https://www.marcolangwatches.com/en/watches/';
 const cad = 'https://www.marcolangwatches.com/cad/ml01-zweigesicht-2/';
+export const powerSourceNote =
+  'Barrel II turns with the train. Barrel I’s drum is held by the winding mechanism. The two arbors turn in opposite directions at half the speed of barrel II.';
+export const powerSourceDetail =
+  'The animation assumes each spring unwinds equally. The short model springs flex up to 20° and then slip at the arbors. This illustrates the motion without simulating the actual hooks, stored energy or power reserve.';
 const facts: Record<string, string[]> = {
   regulation: [
     '3 Hz balance frequency',

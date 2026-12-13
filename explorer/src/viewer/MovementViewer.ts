@@ -1,3 +1,4 @@
+import { assemblyFittingPresent } from '../experience/assemblyFittings';
 import { MOTION, motionEase } from '../experience/motion';
 import {
   caseDisplayMatrix,
@@ -29,7 +30,9 @@ import {
   type DialPreferences,
 } from '../experience/dials';
 import type { Benchmark } from './benchmark';
-import { handDisplayMatrix, HAND_TIME } from './HandDisplayPose';
+import { handDisplayMatrix } from './HandDisplayPose';
+import { wheelDisplayMatrix } from './WheelDisplayPose';
+import { RunningMovement, loadMovementBuffer } from './RunningMovement';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
@@ -74,7 +77,7 @@ import {
 import { makeSpread, type SpreadPlacement } from '../experience/spread';
 import {
   createMaterial,
-  FITTED_BLUE_ENAMEL,
+  applyDialEnamel,
   finishFor,
   setFinishEnabled,
   setEmphasis,
@@ -155,6 +158,7 @@ export class MovementViewer {
     this.inspectionCallback = callback;
     if (callback) this.scheduleFrame();
   }
+  inspect = new URLSearchParams(location.search).has('inspect');
   benchmark: Benchmark | null = null;
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
@@ -192,6 +196,7 @@ export class MovementViewer {
   };
   manifest: Manifest | null = null;
   parts: Part[] = [];
+  runningMovement?: RunningMovement;
   renderParts = new Map<string, RenderPart>();
   history: Saved[] = [];
   restoringCamera: Saved | null = null;
@@ -329,7 +334,8 @@ export class MovementViewer {
       throw error;
     }
   }
-  snapshot(): ViewerSnapshot {
+  snapshot(diagnostics = true): ViewerSnapshot {
+    const context = this.selectionContext();
     return {
       ...this.state,
       ready: this.ready,
@@ -348,18 +354,18 @@ export class MovementViewer {
       detailError: this.detailError,
       parts: this.parts,
       visiblePartIds: [...this.renderParts.values()]
-        .filter((p) => this.partVisible(p))
+        .filter((p) => this.partVisible(p, context))
         .map((p) => p.source.id),
       canBack: !!this.history.length,
       canReset: this.canReset(),
       catalogLoaded: this.catalogLoaded,
       benchmarkResult: this.benchmark?.result,
-      stats: this.stats(),
+      stats: diagnostics ? this.stats() : {},
     };
   }
   emit() {
     this.snapshotPending = false;
-    if (!this.dead) this.notify(this.snapshot());
+    if (!this.dead) this.notify(this.snapshot(this.inspect));
   }
   stats() {
     const a = [...this.frameIntervals].sort((a, b) => a - b);
@@ -396,7 +402,8 @@ export class MovementViewer {
       target: this.controls.target.toArray(),
       maxAssemblyError: this.assemblyError(),
       maxDisplayPoseError: this.assemblyError('presentation'),
-      handTime: this.state.presentation === 'dials' ? HAND_TIME : null,
+      handTime:
+        this.state.presentation === 'dials' ? 'Device local time' : null,
       spreadMembers: this.spread?.size ?? 0,
       assetTransfers: performance
         .getEntriesByType('resource')
@@ -495,11 +502,18 @@ export class MovementViewer {
     )
       return null;
     let error = 0;
+    const animated = new THREE.Matrix4();
     for (const p of this.renderParts.values()) {
-      const expected =
+      let expected =
         reference === 'presentation'
           ? (p.displayMatrix ?? p.assembled)
           : p.assembled;
+      if (reference === 'presentation' && this.runningMovement)
+        expected = this.runningMovement.presentationMatrix(
+          p.source.id,
+          expected,
+          animated,
+        );
       for (let i = 0; i < 16; i++)
         error = Math.max(
           error,
@@ -533,6 +547,7 @@ export class MovementViewer {
     this.requestRender();
   };
   onVisibility = () => {
+    this.runningMovement?.clock.suspend();
     this.lastFrame = 0;
     if (document.hidden && this.frame) {
       cancelAnimationFrame(this.frame);
@@ -541,6 +556,7 @@ export class MovementViewer {
     this.invalidate();
   };
   onContextLost = (e: Event) => {
+    this.runningMovement?.clock.suspend();
     e.preventDefault();
     this.contextLost = true;
     if (this.frame) cancelAnimationFrame(this.frame);
@@ -661,10 +677,17 @@ export class MovementViewer {
         throw error;
       }
       if (this.dead || generation !== this.loadGeneration) return;
+      const movementBuffer = await loadMovementBuffer();
+      if (this.dead || generation !== this.loadGeneration) return;
+      this.runningMovement?.dispose();
       this.ingest(preparedScene);
       preparedScene = undefined;
       this.ingest(recoveredScene);
       recoveredScene = undefined;
+      this.runningMovement = new RunningMovement(
+        movementBuffer,
+        new Map([...this.renderParts].map(([id, part]) => [id, part.mesh])),
+      );
       this.rebuildSpread();
       this.contentPrepared = true;
       this.awaitingFirstFrame = true;
@@ -930,8 +953,12 @@ export class MovementViewer {
     // A selected outgoing blade/dial must not override its visibility toggle.
     if (
       next.part &&
-      (this.fitted.has(next.part) || CASE_LEAVES.has(next.part)) &&
-      !requestedWatchLeaves(next).has(next.part)
+      (((this.fitted.has(next.part) || CASE_LEAVES.has(next.part)) &&
+        !requestedWatchLeaves(next).has(next.part)) ||
+        !assemblyFittingPresent(next.part, {
+          casePresent: next.caseVisible,
+          centralDialPresent: next.dialsVisible,
+        }))
     ) {
       next.part = null;
       next.isolated = false;
@@ -1510,7 +1537,7 @@ export class MovementViewer {
         ...p,
         assembled: fitted.has(p.source.id)
           ? (handDisplayMatrix(p.source.id, p.assembled) ?? p.assembled)
-          : p.assembled,
+          : (wheelDisplayMatrix(p.source.id, p.assembled) ?? p.assembled),
       })),
       this.camera.aspect,
       fitted,
@@ -1521,7 +1548,6 @@ export class MovementViewer {
     this.save();
     this.restoringCamera = null;
     this.cameraUserOwned = false;
-    this.rebuildSpread();
     this.patch({
       layout: 'spread',
       group: null,
@@ -1713,6 +1739,7 @@ export class MovementViewer {
       await this.select(retry.id);
   }
   retarget() {
+    this.runningMovement?.restore();
     // Fold the actually displayed inventory turn into each departing pose before
     // starting the ordinary assembly transition; interruption cannot snap back.
     if (this.inventoryApplied && this.state.layout !== 'spread') {
@@ -1782,8 +1809,8 @@ export class MovementViewer {
         ? THREE.TOUCH.DOLLY_PAN
         : THREE.TOUCH.DOLLY_ROTATE;
     }
-    const group = GROUPS.find((g) => g.id === this.state.group),
-      selection = this.state.part;
+    const context = this.selectionContext();
+    const { group, selection, rawSelection } = context;
     const previous = this.displayedExplosionState;
     const changed =
       previous &&
@@ -1819,17 +1846,11 @@ export class MovementViewer {
         previousRotation = p.targetRotation.clone();
       const id = p.source.id;
       p.displayMatrix =
-        this.fitted.has(id) &&
-        !(
-          selection &&
-          !belongs(selection, ROOT) &&
-          !this.fitted.has(selection) &&
-          ![...(this.fittedCase ?? [])].some((id) => belongs(id, selection))
-        )
+        this.fitted.has(id) && !rawSelection
           ? handDisplayMatrix(id, p.assembled)
           : this.fittedCase.has(id)
             ? caseDisplayMatrix(id, p.assembled, caseTo)
-            : undefined;
+            : wheelDisplayMatrix(id, p.assembled);
       p.targetRotation.identity();
       p.target.fromArray(
         CASE_LEAVES.has(id) && !this.fittedCase.has(id)
@@ -1843,7 +1864,7 @@ export class MovementViewer {
           p.targetRotation.copy(placement.rotation);
         }
       }
-      p.mesh.visible = this.partVisible(p);
+      p.mesh.visible = this.partVisible(p, context);
       const finish = finishFor(
         p.source.name,
         p.source.definitionId,
@@ -1860,12 +1881,7 @@ export class MovementViewer {
         DIALS.faces.central.styles
           .find((style) => style.id === this.state.centralStyle)!
           .leafIds.includes(id) &&
-        !(
-          selection &&
-          !belongs(selection, ROOT) &&
-          !this.fitted.has(selection) &&
-          ![...this.fittedCase].some((id) => belongs(id, selection))
-        );
+        !rawSelection;
       p.material.userData.configurationOverride.value = roseHand ? 1 : 0;
       if (roseHand) {
         p.material.color.setHex(0xd9ab94);
@@ -1900,32 +1916,9 @@ export class MovementViewer {
         DIALS.presentationOverrides.some((override) => override.leafId === id)
       ) {
         const enamel = p.material as THREE.MeshPhysicalMaterial;
-        const fitted =
-          this.fitted.has(id) &&
-          !(
-            selection &&
-            !belongs(selection, ROOT) &&
-            !this.fitted.has(selection) &&
-            ![...this.fittedCase].some((id) => belongs(id, selection))
-          );
+        const fitted = this.fitted.has(id) && !rawSelection;
         // Translucent vitreous enamel; the raw catalog presentation stays separate.
-        const optical = FITTED_BLUE_ENAMEL;
-        enamel.color.setHex(fitted ? optical.color : finish.color);
-        enamel.metalness = fitted ? optical.metalness : finish.metalness;
-        enamel.roughness = fitted ? optical.roughness : finish.roughness;
-        enamel.transmission = fitted ? optical.transmission : 0;
-        enamel.userData.finishTransmission = enamel.transmission;
-        enamel.ior = optical.ior;
-        enamel.thickness = optical.thickness;
-        enamel.attenuationColor.setHex(optical.attenuationColor);
-        enamel.attenuationDistance = optical.attenuationDistance;
-        enamel.clearcoat = fitted ? optical.clearcoat : 0;
-        enamel.clearcoatRoughness = optical.clearcoatRoughness;
-        // The supplied carrier and enamel share coplanar outward faces.
-        // Depth bias resolves their source overlap without moving either mesh.
-        enamel.polygonOffset = fitted;
-        enamel.polygonOffsetFactor = -1;
-        enamel.polygonOffsetUnits = -1;
+        applyDialEnamel(enamel, fitted ? 'fitted' : finish);
       }
       // Highlighting changes emphasis, not craftsmanship. Any part that remains
       // in the scene keeps its authored finish, including muted context and
@@ -1984,6 +1977,18 @@ export class MovementViewer {
         p.motion = undefined;
       }
     }
+    this.runningMovement?.hands.configure(
+      this.state.layout === 'assembly' && !rawSelection
+        ? [...this.renderParts.values()]
+            .filter((p) => this.fitted.has(p.source.id))
+            .map((p) => ({
+              id: p.source.id,
+              mesh: p.mesh,
+              reference: p.displayMatrix ?? p.assembled,
+            }))
+        : [],
+      true,
+    );
     this.requestRender();
   }
   applyPose(dt: number) {
@@ -2153,6 +2158,9 @@ export class MovementViewer {
     // Keep rendering a queued turn after the entry camera and poses arrive.
     moving = !!this.inventoryTravel || moving;
     if (!moving) this.displayedExplosionState = { ...this.state };
+    return moving;
+  }
+  updateSelectionBox() {
     if (this.state.part) {
       const b = new THREE.Box3();
       for (const p of this.renderParts.values())
@@ -2161,7 +2169,6 @@ export class MovementViewer {
       this.selectionBox.box.copy(b);
       this.selectionBox.visible = !b.isEmpty();
     } else this.selectionBox.visible = false;
-    return moving;
   }
   keyDown = (e: KeyboardEvent) => {
     if (!this.ready) return;
@@ -2257,7 +2264,6 @@ export class MovementViewer {
       this.state.layout === 'spread' &&
       Math.abs(old - this.camera.aspect) > 0.01
     ) {
-      this.rebuildSpread();
       this.retarget();
     }
     if (this.initialFraming && this.contentPrepared) {
@@ -2349,6 +2355,7 @@ export class MovementViewer {
       const size = this.renderer.getSize(new THREE.Vector2());
       if (size.x !== width || size.y !== height) this.resize();
     }
+    this.runningMovement?.restore();
     const interval = this.lastFrame ? now - this.lastFrame : 0;
     const dt = Math.min(interval / 1000, 0.1);
     this.lastFrame = now;
@@ -2412,13 +2419,27 @@ export class MovementViewer {
     }
     this.ensureFramingRange();
     const controlsChanged = this.controls.update();
+    const running =
+      this.runningMovement?.update(
+        now,
+        this.contentPrepared &&
+          this.state.layout === 'assembly' &&
+          !this.state.separation &&
+          !this.state.partSpread &&
+          // Wait for the displayed pieces to finish reassembling as well.
+          !this.displayedExplosionState?.separation &&
+          !this.displayedExplosionState?.partSpread,
+        this.contentPrepared && this.state.layout === 'assembly',
+      ) ?? false;
     const rendered =
+      running ||
       this.needsRender ||
       moving ||
       poseWasMoving ||
       cameraWasMoving ||
       controlsChanged;
     if (rendered) {
+      this.updateSelectionBox();
       try {
         this.renderer.render(this.scene, this.camera);
         this.beautyTriangles = this.renderer.info.render.triangles;
@@ -2442,7 +2463,12 @@ export class MovementViewer {
         return;
       }
       this.renderCount++;
-      this.snapshotPending = true;
+      // Clock-only frames change no React-facing state. Keep selection bounds
+      // and rendering live, but notify only for presentation/camera changes.
+      this.snapshotPending ||= !!(
+        this.inspect || this.needsRender || moving || poseWasMoving ||
+        cameraWasMoving || controlsChanged
+      );
       if (interval > 0) {
         this.frameIntervals.push(interval);
         if (this.frameIntervals.length > 20000) this.frameIntervals.shift();
@@ -2477,46 +2503,62 @@ export class MovementViewer {
       this.emit();
     }
     const continuing =
+      running ||
       moving ||
       controlsChanged ||
       !!this.travel ||
       this.presentationMoving ||
       !!this.inspectionFrame ||
       !!(this.benchmark && !this.benchmark.done);
-    if (this.snapshotPending && (!continuing || now - this.lastNotify > 400)) {
+    if (!continuing || now - this.lastNotify > 400) {
       this.lastNotify = now;
+      // Automatic quality still samples continuous motion without UI polling.
       this.adjustQuality(now);
-      this.emit();
+      if (this.snapshotPending) this.emit();
     }
     if (continuing || this.needsRender) this.scheduleFrame();
     if (!this.frame) this.lastFrame = 0;
   };
-  partVisible(p: RenderPart) {
-    const id = p.source.id,
-      selection = this.state.part;
-    const fittedCaseSelection =
-      !!selection &&
-      [...(this.fittedCase ?? [])].some((leaf) => belongs(leaf, selection));
-    const selected =
-      !!selection &&
-      belongs(id, selection) &&
+  selectionContext() {
+    const selection = this.state.part;
+    const fittedCaseSelection = !!selection &&
+      [...this.fittedCase].some((leaf) => belongs(leaf, selection));
+    return {
+      selection,
+      group: GROUPS.find((g) => g.id === this.state.group),
+      fittedCaseSelection,
+      // Raw inspection uses source poses, finishes and static hands together.
+      rawSelection: !!selection && !belongs(selection, ROOT) &&
+        !this.fitted.has(selection) && !fittedCaseSelection,
+    };
+  }
+  partVisible(
+    p: RenderPart,
+    context: ReturnType<MovementViewer['selectionContext']>,
+  ) {
+    const id = p.source.id;
+    const { selection, group, fittedCaseSelection, rawSelection: raw } = context;
+    const selected = !!selection && belongs(id, selection) &&
       (!fittedCaseSelection || this.fittedCase.has(id));
     if (this.state.layout === 'spread')
       return this.spread.has(id) && (!this.state.isolated || selected);
+    // Direct inspection can still show an original catalog fitting on its own.
+    // Selecting the whole movement must not bring absent host hardware back.
+    if (
+      selection !== id &&
+      !assemblyFittingPresent(id, {
+        casePresent: !raw && (this.fittedCase?.size ?? 0) > 0,
+        centralDialPresent: !raw && (this.fitted?.size ?? 0) > 0,
+      })
+    )
+      return false;
     if (this.state.isolated) return selected;
-    // A raw external selection replaces fitted display overlays until Back.
-    const raw =
-      !!selection &&
-      !belongs(selection, ROOT) &&
-      !this.fitted.has(selection) &&
-      ![...(this.fittedCase ?? [])].some((id) => belongs(id, selection));
     let visible =
       belongs(id, ROOT) ||
       selected ||
       (!raw && (!!this.fitted?.has(id) || !!this.fittedCase?.has(id)));
     if (id === PREFIX + '66' && !selected) visible = false;
     if (id === PREFIX + '53' && selection === PREFIX + '66') visible = false;
-    const group = GROUPS.find((g) => g.id === this.state.group);
     if (group) {
       // Retained covers retire after travelling clear. Unrelated assemblies
       // use the independent section fade, regardless of the reveal slider.
@@ -2535,8 +2577,9 @@ export class MovementViewer {
     return visible;
   }
   retargetVisibility() {
+    const context = this.selectionContext();
     for (const p of this.renderParts.values()) {
-      const visible = this.partVisible(p);
+      const visible = this.partVisible(p, context);
       if (p.mesh.visible !== visible) {
         p.mesh.visible = visible;
         this.requestRender();
@@ -2572,6 +2615,8 @@ export class MovementViewer {
     this.dead = true;
     this.loadGeneration++;
     cancelAnimationFrame(this.frame);
+    this.frame = 0;
+    this.lastFrame = 0;
     this.observer?.disconnect();
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.motionPreference?.removeEventListener(
@@ -2591,6 +2636,7 @@ export class MovementViewer {
     this.controls?.removeEventListener('start', this.manual);
     this.controls?.removeEventListener('change', this.invalidate);
     this.controls?.dispose();
+    this.runningMovement?.dispose();
     this.disposeObject(this.root);
     this.selectionBox.geometry.dispose();
     (this.selectionBox.material as THREE.Material).dispose();

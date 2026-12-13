@@ -8,7 +8,7 @@ does not establish public redistribution rights or mechanical certification.
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Source and redistribution         | Recorded source attribution, URLs and hashes; permission for public distribution of the source/derived CAD and imagery included in a release.                                                                   |
 | Source fidelity and variants      | Documented geometry exceptions, reviewed variant choices, and traceability from runtime components to source instances.                                                                                         |
-| Mechanical claims                 | Expert review supporting any claimed mechanical behavior. The accepted product is static construction exploration; running animation would be new scope. Separation paths are not certified service procedures. |
+| Mechanical claims                 | Expert review supporting any claimed mechanical behavior. The current running movement is a prescribed illustration under review; its kinematics and sampled evidence do not establish physical operation. Separation paths are not certified service procedures. |
 | Human usability and accessibility | Representative visitor and accessibility review of exploration, component identification and return to the assembly.                                                                                            |
 | Physical devices                  | Actual-device browser, touch, loading, sustained performance and thermal evidence. Desktop viewport emulation does not substitute for this.                                                                     |
 | Deployment qualification          | Verified deployed asset paths, compression, caching, failure recovery, direct navigation and domain/metadata configuration.                                                                                     |
@@ -16,11 +16,30 @@ does not establish public redistribution rights or mechanical certification.
 
 See [current status](../PROGRESS.md) for outstanding actions and [CAD notes](CAD_NOTES.md) for source constraints and existing evidence.
 
-## Public repository readiness — 3 October 2026
+## Scoped UAT delivery authorization — 25 October 2026
 
-**Blocked. Keep this repository private.** Preparation, merging into `develop`
-and promoting `develop` to `main` do not authorize public visibility. Visibility
-exposes other branches, retained history and GitHub-hosted surfaces too.
+The owner initially approved public UAT delivery of the two holder STLs and the
+authored environment. The subsequent instruction supersedes that delivery format:
+serve optimized `movement.glb`, `dial.glb` and `environment.glb`, keep original
+holder STLs private, and remove the previously published STL copies. This applies
+to `zweigesicht-uat.vercel.app`, not the separate production project's scope.
+Original CAD URLs/hashes and private storage remain unchanged. This is an owner
+publication decision, not a newly obtained maker license; broader source/history
+redistribution and mechanical qualification remain separate.
+
+## Public repository readiness — historical audit, 3 October 2026
+
+The owner subsequently made this repository public, as recorded in
+[PROGRESS.md](../PROGRESS.md) and confirmed by repository metadata on 23 October.
+That visibility change does not establish asset redistribution permission or
+clear the other gates. The private visibility, branch heads and proposed actions
+below describe the 3 October audit; they are retained as evidence, not current
+remote-state claims.
+
+**Publication gates were blocked at that audit and remain unresolved here.**
+Its recommendation was to keep the repository private. Preparation, merging into
+`develop` and promoting `develop` to `main` do not authorize public visibility.
+Visibility exposes other branches, retained history and GitHub-hosted surfaces too.
 
 ### Verified remote state
 
@@ -230,8 +249,9 @@ or keep the original private and publish only a verified new snapshot.
 
 Preparation verification is recorded in [PROGRESS.md](../PROGRESS.md). Applicable
 mechanical/device/accessibility/deployment gates above remain outstanding and are
-not substituted by repository privacy review. Server-side develop protection
-against deletion/force-push and production deployment qualification remain
-unverified. No visibility change, release, deployment, history rewrite, remote
-branch deletion, credential rotation or permission-request sending is authorized
-by this preparation PR.
+not substituted by repository privacy review. Server-side develop protection was
+subsequently recorded as verified on 5 October in PROGRESS.md; this cleanup does
+not re-certify server-side settings. Production deployment qualification remains
+unverified here. No visibility change, release, deployment, history rewrite,
+remote branch deletion, credential rotation or permission-request sending is
+authorized by this preparation PR.

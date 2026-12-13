@@ -9,52 +9,33 @@ const image = `${ORIGIN}/images/zweigesicht-1-separated-71ba2d171225.jpg`;
 const imageAlt =
   'Exploded CAD view of the Zweigesicht-1 Calibre ML-01 movement with authored surface finishes';
 
-// Route metadata replaces nested social objects rather than merging them.
-// Keep each route's card complete in the initial HTML, without client JS.
-function pageMetadata(
-  title: string,
-  description: string,
-  pathname: string,
-): Metadata {
-  const url = `${ORIGIN}${pathname}`;
-  return {
+const url = `${ORIGIN}/`;
+export const homepageMetadata: Metadata = {
+  title,
+  description,
+  alternates: { canonical: url },
+  openGraph: {
+    type: 'website',
     title,
     description,
-    alternates: { canonical: url },
-    openGraph: {
-      type: 'website',
-      title,
-      description,
-      url,
-      siteName: 'Marco Lang Zweigesicht-1',
-      images: [
-        {
-          url: image,
-          width: 2560,
-          height: 1440,
-          type: 'image/jpeg',
-          alt: imageAlt,
-        },
-      ],
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title,
-      description,
-      images: [{ url: image, alt: imageAlt }],
-    },
-  };
-}
-
-export const homepageMetadata = pageMetadata(title, description, '/');
-
-export const workshopMetadata: Metadata = {
-  ...pageMetadata(
-    'Workshop — Assemble Zweigesicht-1',
-    'Assemble the Zweigesicht-1 movement in Easy or Hard mode using the original ML-01 components.',
-    '/workshop',
-  ),
-  robots: { index: false, follow: false },
+    url,
+    siteName: 'Marco Lang Zweigesicht-1',
+    images: [
+      {
+        url: image,
+        width: 2560,
+        height: 1440,
+        type: 'image/jpeg',
+        alt: imageAlt,
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title,
+    description,
+    images: [{ url: image, alt: imageAlt }],
+  },
 };
 
 export const websiteSchema = {
@@ -63,12 +44,12 @@ export const websiteSchema = {
     {
       '@type': 'WebSite',
       '@id': `${ORIGIN}/#website`,
-      url: `${ORIGIN}/`,
+      url,
       name: title,
     },
     {
       '@type': 'WebApplication',
-      url: `${ORIGIN}/`,
+      url,
       name: 'Marco Lang Zweigesicht-1 — Calibre ML-01 interactive movement viewer',
       description: aboutDescription,
       image,

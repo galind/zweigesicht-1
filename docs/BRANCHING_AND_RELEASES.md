@@ -17,8 +17,9 @@ and short-lived feature branches.
 4. Merge the approved pull request into `develop`.
 5. Review the updated `develop` branch deployment as the shared staging build.
 
-The CI workflow runs tests, inventory validation, TypeScript, lint and the
-production build for pull requests and pushes involving `develop` or `main`.
+The CI workflow runs tests, TypeScript, lint, the standard
+production build and Vercel packaging for pull requests and pushes involving
+`develop` or `main`.
 It rejects direct feature pull requests to `main`; only this repository’s
 `develop` may be promoted there, including when a fork names its branch `develop`.
 PR CI uses read-only permissions and does not persist checkout credentials.
@@ -117,14 +118,6 @@ The generated Vercel branch URL for `develop` is the default staging URL. A
 custom staging domain or separate staging environment variables can be assigned
 to the `develop` Preview branch in Vercel Project Settings. That dashboard-only
 configuration is optional; the branch deployment itself is automatic.
-
-## Workshop entry
-
-Workshop's homepage entry is code-controlled: visible in local development and
-Vercel Preview (`VERCEL_ENV=preview`), hidden in production. No feature setting
-is needed. Release via the reviewed `develop` → `main` PR; do not promote a
-Preview artifact whose visible entry is already compiled in. Enabling the entry
-later requires a code release. Direct `/workshop` access remains available.
 
 ## Hotfixes
 

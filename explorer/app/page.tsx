@@ -53,7 +53,7 @@ import {
   type Part,
 } from '@/src/experience/catalog';
 import { SPREAD_GROUPS } from '@/src/experience/spread';
-import { factsFor } from '@/src/experience/copy';
+import { factsFor, powerSourceNote, powerSourceDetail } from '@/src/experience/copy';
 import { Slider } from '@/components/ui/slider';
 import {
   Sheet,
@@ -70,6 +70,10 @@ import {
   SelectItem,
 } from '@/components/ui/select';
 const InspectionPanel = lazy(() => import('@/components/InspectionPanel'));
+
+type Panel =
+  | 'menu' | 'more' | 'catalog' | 'about' | 'acknowledgements'
+  | 'explore' | 'separate' | 'dials' | 'options' | 'details';
 
 const empty: ViewerSnapshot = {
   ...initialState,
@@ -100,8 +104,6 @@ export default function Home() {
   const exploreButton = useRef<HTMLButtonElement>(null),
     detailButton = useRef<HTMLButtonElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const assembleButton = useRef<HTMLButtonElement>(null);
-  const easyModeButton = useRef<HTMLButtonElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const visibleTrigger = (
     selector: string,
@@ -165,36 +167,25 @@ export default function Home() {
   }, []);
   const host = useRef<HTMLDivElement>(null),
     viewer = useRef<MovementViewer | null>(null);
-  const [s, set] = useState<ViewerSnapshot>(empty),
-    [menu, setMenu] = useState(false),
-    [more, setMore] = useState(false),
-    [catalog, setCatalog] = useState(false),
-    [about, setAbout] = useState(false),
-    [acknowledgements, setAcknowledgements] = useState(false),
-    [explore, setExplore] = useState(false),
-    [separate, setSeparate] = useState(false),
-    [dials, setDials] = useState(false),
-    [options, setOptions] = useState(false),
-    [details, setDetails] = useState(false),
-    [assemble, setAssemble] = useState(false),
-    [inspect, setInspect] = useState(false);
-  useEffect(() => {
-    if (!__WORKSHOP_ENTRY_ENABLED__) return;
-    const url = new URL(location.href);
-    if (url.searchParams.get('assemble') !== '1') return;
-    url.searchParams.delete('assemble');
-    history.replaceState(
-      history.state,
-      '',
-      `${url.pathname}${url.search}${url.hash}`,
-    );
-    queueMicrotask(() => setAssemble(true));
-  }, []);
+  const [s, set] = useState<ViewerSnapshot>(empty);
+  const [inspect, setInspect] = useState(false);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const menu = panel === 'menu',
+    more = panel === 'more',
+    catalog = panel === 'catalog',
+    about = panel === 'about',
+    acknowledgements = panel === 'acknowledgements',
+    explore = panel === 'explore',
+    separate = panel === 'separate',
+    dials = panel === 'dials',
+    options = panel === 'options',
+    details = panel === 'details';
   useEffect(() => {
     const breakpoint = window.matchMedia('(max-width: 600px)');
     const dismissNavigation = () => {
-      setMenu(false);
-      setMore(false);
+      setPanel((current) =>
+        current === 'menu' || current === 'more' ? null : current,
+      );
     };
     breakpoint.addEventListener('change', dismissNavigation);
     return () => breakpoint.removeEventListener('change', dismissNavigation);
@@ -320,24 +311,16 @@ export default function Home() {
     });
   }, [group, selected, s.layout, topBounds.header]);
   useEffect(() => {
-    queueMicrotask(() => setDetails(false));
+    queueMicrotask(() =>
+      setPanel((current) => current === 'details' ? null : current),
+    );
   }, [s.part, s.group]);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         event.key !== 'Escape' ||
         event.defaultPrevented ||
-        menu ||
-        more ||
-        catalog ||
-        about ||
-        acknowledgements ||
-        explore ||
-        separate ||
-        dials ||
-        options ||
-        details ||
-        assemble
+        panel !== null
       )
         return;
       event.preventDefault();
@@ -346,30 +329,19 @@ export default function Home() {
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [
-    menu,
-    more,
-    catalog,
-    about,
-    acknowledgements,
-    explore,
-    separate,
-    dials,
-    options,
-    details,
-    assemble,
-  ]);
+  }, [panel]);
   const selectPart = (id: string) => {
     selectionFocus.current = true;
-    setCatalog(false);
-    setOptions(false);
-    setAcknowledgements(false);
-    setDetails(false);
+    setPanel((current) =>
+      current && ['catalog', 'options', 'acknowledgements', 'details'].includes(current)
+        ? null : current,
+    );
     void viewer.current?.select(id);
   };
   const chooseGroup = (id: string | null) => {
-    setExplore(false);
-    setDetails(false);
+    setPanel((current) =>
+      current === 'explore' || current === 'details' ? null : current,
+    );
     if (viewer.current) viewer.current.group(id);
     else
       set((prev) => ({
@@ -381,32 +353,20 @@ export default function Home() {
   };
   const chooseSpreadGroup = (name?: string) => {
     viewer.current?.frameSpread(name);
-    setExplore(false);
+    setPanel((current) => current === 'explore' ? null : current);
   };
-  const closePanels = () => {
-    setMenu(false);
-    setMore(false);
-    setExplore(false);
-    setSeparate(false);
-    setDials(false);
-    setOptions(false);
-    setAcknowledgements(false);
-    setDetails(false);
-    setCatalog(false);
-    setAbout(false);
-    setAssemble(false);
-  };
-  const openPanel = (update: (open: boolean) => void, open: boolean) => {
+  const closePanels = () => setPanel(null);
+  const openPanel = (next: Panel, open: boolean) => {
     if (open) {
       selectionFocus.current = false;
       const selector =
-        update === setExplore
+        next === 'explore'
           ? '.explore-button'
-          : update === setDials
+          : next === 'dials'
             ? '.dial-trigger'
-            : update === setSeparate
+            : next === 'separate'
               ? '.separate-trigger'
-              : update === setOptions
+              : next === 'options'
                 ? '.settings-trigger'
                 : '.action-dock';
       panelAnchor.current = visibleTrigger(selector, moreButton.current);
@@ -416,9 +376,9 @@ export default function Home() {
         .querySelector('.action-dock')
         ?.getBoundingClientRect();
       if (dockRect) setPanelBottom(window.innerHeight - dockRect.top + 12);
-      closePanels();
     }
-    update(open);
+    // A closing sheet may report after another opened; dismiss only its own panel.
+    setPanel((current) => open ? next : current === next ? null : current);
   };
   const toggleAllParts = () => {
     closePanels();
@@ -443,60 +403,7 @@ export default function Home() {
       <SiteHeader
         className="topbar"
         identityClassName="identity"
-        data-workshop-entry={__WORKSHOP_ENTRY_ENABLED__}
       >
-        {__WORKSHOP_ENTRY_ENABLED__ && (
-          <Sheet
-            open={assemble}
-            onOpenChange={(open) => openPanel(setAssemble, open)}
-          >
-            <SheetTrigger
-              ref={assembleButton}
-              className="text-button assemble-trigger site-glass"
-            >
-              Be a watchmaker
-            </SheetTrigger>
-            <SheetContent
-              side="top"
-              style={panelStyle}
-              className="explorer-panel settings-panel header-panel assembly-chooser"
-              scrollContent
-              initialFocus={easyModeButton}
-              finalFocus={assembleButton}
-            >
-              <SheetHeader>
-                <SheetTitle>Be a watchmaker</SheetTitle>
-                <SheetDescription>
-                  Choose how much of the movement you want to build.
-                </SheetDescription>
-              </SheetHeader>
-              <div className="panel-body assembly-mode-list">
-                <button
-                  ref={easyModeButton}
-                  type="button"
-                  onClick={() => location.assign('/workshop?mode=easy')}
-                >
-                  <span>
-                    <strong>Easy</strong>
-                    <small>89 prepared fits · Best for a first build</small>
-                  </span>
-                  <ChevronRight aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => location.assign('/workshop?mode=hard')}
-                >
-                  <span>
-                    <strong>Hard</strong>
-                    <small>249 individual parts · 35 subassemblies</small>
-                  </span>
-                  <ChevronRight aria-hidden="true" />
-                </button>
-                <p>Progress is saved on this device.</p>
-              </div>
-            </SheetContent>
-          </Sheet>
-        )}
         <SiteHeaderActions
           className="header-actions"
           aria-label="Information and settings"
@@ -506,16 +413,13 @@ export default function Home() {
             open={about}
             restoreFocus={!options && !acknowledgements}
             focusFallback={menuButton}
-            onOpenChange={(open) => {
-              if (open) closePanels();
-              setAbout(open);
-            }}
+            onOpenChange={(open) => openPanel('about', open)}
           />
           <button
             className="text-button acknowledgements-trigger"
             aria-expanded={acknowledgements}
             aria-controls="acknowledgements"
-            onClick={() => openPanel(setAcknowledgements, !acknowledgements)}
+            onClick={() => openPanel('acknowledgements', !acknowledgements)}
           >
             Acknowledgements
           </button>
@@ -523,7 +427,7 @@ export default function Home() {
             className="text-button settings-trigger"
             aria-expanded={options}
             aria-controls="viewer-settings"
-            onClick={() => openPanel(setOptions, !options)}
+            onClick={() => openPanel('options', !options)}
           >
             Settings
           </button>
@@ -531,7 +435,7 @@ export default function Home() {
         <Sheet
           modal={false}
           open={menu}
-          onOpenChange={(open) => openPanel(setMenu, open)}
+          onOpenChange={(open) => openPanel('menu', open)}
         >
           <SheetTrigger
             ref={menuButton}
@@ -562,21 +466,21 @@ export default function Home() {
               </a>
               <button
                 className="menu-link"
-                onClick={() => openPanel(setAbout, true)}
+                onClick={() => openPanel('about', true)}
               >
                 Learn about the watch
                 <ChevronRight aria-hidden="true" />
               </button>
               <button
                 className="menu-link"
-                onClick={() => openPanel(setAcknowledgements, true)}
+                onClick={() => openPanel('acknowledgements', true)}
               >
                 Acknowledgements
                 <ChevronRight aria-hidden="true" />
               </button>
               <button
                 className="menu-link"
-                onClick={() => openPanel(setOptions, true)}
+                onClick={() => openPanel('options', true)}
               >
                 Settings
                 <ChevronRight aria-hidden="true" />
@@ -672,7 +576,7 @@ export default function Home() {
                   onClick={() => {
                     setIncludeAllCad(false);
                     setCatalogQuery('');
-                    openPanel(setCatalog, true);
+                    openPanel('catalog', true);
                   }}
                 >
                   Find a component
@@ -682,7 +586,7 @@ export default function Home() {
                 <button
                   ref={detailButton}
                   className="text-button"
-                  onClick={() => openPanel(setDetails, !details)}
+                  onClick={() => openPanel('details', !details)}
                   aria-expanded={details}
                   aria-controls="component-details"
                 >
@@ -706,13 +610,16 @@ export default function Home() {
               {partIndex.get(selected.id)?.location}
             </p>
           )}
+          {group?.id === 'energy' && (
+            <p className="component-location">{powerSourceNote}</p>
+          )}
         </section>
       )}
       <nav className="action-dock site-glass" aria-label="Movement controls">
         <Sheet
           modal={false}
           open={separate}
-          onOpenChange={(open) => openPanel(setSeparate, open)}
+          onOpenChange={(open) => openPanel('separate', open)}
         >
           <SheetTrigger
             className="text-button separate-trigger"
@@ -748,7 +655,7 @@ export default function Home() {
                   className="separation-action"
                   onClick={() => {
                     chooseGroup(null);
-                    setSeparate(false);
+                    openPanel('separate', false);
                   }}
                 >
                   <Layers aria-hidden="true" />
@@ -765,7 +672,7 @@ export default function Home() {
                       viewer.current?.patch(
                         group ? { partSpread: value } : { separation: value },
                       );
-                      setSeparate(false);
+                      openPanel('separate', false);
                     }}
                   >
                     <Layers aria-hidden="true" />
@@ -829,7 +736,7 @@ export default function Home() {
         <Sheet
           modal={false}
           open={explore}
-          onOpenChange={(open) => openPanel(setExplore, open)}
+          onOpenChange={(open) => openPanel('explore', open)}
         >
           <SheetTrigger
             ref={exploreButton}
@@ -920,7 +827,7 @@ export default function Home() {
         <Sheet
           modal={false}
           open={dials}
-          onOpenChange={(open) => openPanel(setDials, open)}
+          onOpenChange={(open) => openPanel('dials', open)}
         >
           <SheetTrigger
             className="text-button dial-trigger"
@@ -973,7 +880,7 @@ export default function Home() {
         <Sheet
           modal={false}
           open={more}
-          onOpenChange={(open) => openPanel(setMore, open)}
+          onOpenChange={(open) => openPanel('more', open)}
         >
           <SheetTrigger
             ref={moreButton}
@@ -999,7 +906,7 @@ export default function Home() {
                 aria-pressed={
                   s.layout === 'spread' ? !!s.spreadFocus : !!s.group
                 }
-                onClick={() => openPanel(setExplore, true)}
+                onClick={() => openPanel('explore', true)}
               >
                 Focus
                 <ChevronRight aria-hidden="true" />
@@ -1019,7 +926,7 @@ export default function Home() {
       <Sheet
         modal={false}
         open={acknowledgements}
-        onOpenChange={(open) => openPanel(setAcknowledgements, open)}
+        onOpenChange={(open) => openPanel('acknowledgements', open)}
       >
         <SheetContent
           side="top"
@@ -1073,10 +980,7 @@ export default function Home() {
       <Sheet
         modal={false}
         open={options}
-        onOpenChange={(open) => {
-          if (open) selectionFocus.current = false;
-          openPanel(setOptions, open);
-        }}
+        onOpenChange={(open) => openPanel('options', open)}
       >
         <SheetContent
           side="top"
@@ -1225,7 +1129,11 @@ export default function Home() {
           </div>
         </SheetContent>
       </Sheet>
-      <Sheet modal={false} open={details} onOpenChange={setDetails}>
+      <Sheet
+        modal={false}
+        open={details}
+        onOpenChange={(open) => openPanel('details', open)}
+      >
         <SheetContent
           side="top"
           style={panelStyle}
@@ -1271,6 +1179,7 @@ export default function Home() {
               group && (
                 <>
                   <p>{group.caption}</p>
+                  {group.id === 'energy' && <p>{powerSourceDetail}</p>}
                   <ul className="detail-facts">
                     {mechanismFacts.map((fact) => (
                       <li key={fact.text}>{fact.text}</li>
@@ -1317,7 +1226,11 @@ export default function Home() {
           </div>
         </SheetContent>
       </Sheet>
-      <Sheet modal={false} open={catalog} onOpenChange={setCatalog}>
+      <Sheet
+        modal={false}
+        open={catalog}
+        onOpenChange={(open) => openPanel('catalog', open)}
+      >
         <SheetContent
           side="bottom"
           style={panelStyle}

@@ -1,108 +1,129 @@
 # Current project status
 
-Updated 5 October 2026. Setup is in the [README](README.md); extended checks are
-in [architecture](docs/LOCAL_ARCHITECTURE.md). Repository visibility is public (changed by the owner).
+Updated 13 December 2026. Setup: [README](README.md). Technical reference:
+[architecture](docs/LOCAL_ARCHITECTURE.md). Current review:
+[repository review and evidence boundaries](docs/REPOSITORY_REVIEW.md).
 
-## Public repository security — 5 October 2026
+## Twin-barrel illustration — 13 December 2026
 
-- Active [branch ruleset](https://github.com/galind/zweigesicht-1/rules/24522996)
-  protects `main` and `develop`: PR required, resolved conversations, up-to-date
-  branch and required `Verify` / `Branch policy` checks from GitHub Actions;
-  deletion and force pushes blocked, no bypass actors.
-- Zero collaborators and no deploy keys. Required approvals remain zero for the
-  sole maintainer; automatic head-branch deletion is off. PR creation was already
-  limited to collaborators and remains so.
-- Actions require full commit SHAs, allow owner/GitHub-created actions, and require
-  approval for every external contributor. Default token permissions remain
-  read-only; workflow PR creation/approval remains disabled.
-- [PR #27](https://github.com/galind/zweigesicht-1/pull/27) pins actions and adds a
-  one-click **Release to production** workflow. It creates/reuses the release PR,
-  waits for protected CI and merges only the captured head; then syncs main back
-  through another checked PR. It aborts on branch changes and never bypasses rules.
-- The release job runs only from `main`, using a private app token restricted to
-  this repository and a `release-automation` environment restricted to main.
-  PR CI remains read-only. The environment is created with only the `main` branch
-  allowed (zero tags) and administrator protection bypass disabled. App creation,
-  installation and credential provisioning are pending; no release app credentials
-  have been created or added.
-- Current validation: all 92 tests and lint pass. Prior inventory, typecheck and
-  both production builds passed; app code and build configuration are unchanged.
-  GitHub CI also passed for implementation commit `14f34b0` (run 37358264288).
-  The one-click controller adds mocked GitHub tests for release/sync,
-  branch races, forbidden invocations, blocked CI and failed/partial merges.
-  Full integration validation requires the app setup and an authorized release.
-- Next: complete app setup, merge PR #27 into develop, then perform a separately
-  authorized bootstrap release PR to main and sync main back into develop.
-  Old unpinned workflows remain blocked by the Actions policy until replaced.
-  The preparation branch has Vercel Git deployment disabled; no production
-  deployment or release was performed.
+On `codex/twin-barrels` from develop `c94ff26` (merged #39). The two arbors,
+keyed wheels and screws now rotate with an assumed equal release. Both schematic
+springs flex with [bounded twist and inner slip](docs/POWER_SOURCE_STUDY.md).
+No winding, setting, shock interaction or source asset changes. Vercel Git
+deployment is disabled for this branch.
 
-The publication preparation below is historical evidence from 3 October. Public
-visibility does not resolve its outstanding asset/production release gates.
+Local focused verification passed all 15 running-movement tests, including
+sampled sections of the shipped mesh, plus TypeScript and changed-file lint.
+Next steps are GitHub CI after authorized push, visual and performance review on
+devices, mechanical review of the assumptions and remaining release gates.
+No publication or full-solid clearance qualification.
 
-## Current application
+## Explorer-only release candidate — 13 December 2026
 
-- Static CAD explorer: 426 source instances, six mechanism groups, component
-  inspection/isolation, separation and fitted case/dial/hand configurations.
-- Workshop: 89 Easy placements, or 249 Hard placements and 35 transfers; 16
-  foundation leaves remain and both finish with 265. Undo/local saves retained.
-- Production hides the homepage Workshop entry and `?assemble=1`; direct
-  `/workshop`, `/play` redirect, noindex and sitemap exclusion remain.
-- Original contributions use standard MIT; required upstream notices ship with
-  builds. Maker CAD/design and derived assets remain outside that grant.
+Based on develop at `d39213b`. The assembled Explorer retains its animation,
+local-time hands and inspection controls. Workshop and first-person Bench have
+been removed, including their routes, entry UI, asset preparation and delivery.
+Existing source records and historical reviews remain for traceability.
+Vercel Git deployment is disabled for `codex/explorer-only`.
 
-## Publication preparation — historical
+Local static checks cover TypeScript, lint, changed JavaScript syntax and diff
+whitespace. [PR #39](https://github.com/galind/zweigesicht-1/pull/39) is open.
+[CI passed for bceaafc](https://github.com/galind/zweigesicht-1/actions/runs/49147695834),
+including tests, both builds, the served movement hash and retired URLs.
+The follow-up consolidates HTTP and browser checks, simplifies homepage metadata
+and links dated evidence recorders to their original commits. Verify CI on the
+latest PR head and run Staging delivery after the candidate reaches UAT.
+Device, accessibility, deployment, mechanical review and distribution approval
+remain subject to the [release gates](docs/RELEASE_GATES.md).
 
-`codex/publication-blockers` starts from refreshed `develop` at `90b606e`.
-Remote `main` is `0037646`; `codex/running-movement` is `45fa9d3`; no remote tags.
-PR #25 is merged. The preparation branch has Vercel Git deployment disabled.
-[Draft PR #26](https://github.com/galind/zweigesicht-1/pull/26) targets `develop`;
-the verified preparation milestone was committed and pushed over SSH.
+## Previous integration record — 1 November 2026
 
-- Recorded version hashes and branch reachability for runtime assets, source-linked
-  decisions and audit metadata in the [publication inventory](assets/source-manifest/publication-inventory.json).
-- Rechecked maker pages; no adequate public redistribution grant is recorded.
-  Prepared an [unsent permission request](docs/ASSET_PERMISSION_REQUEST.md).
-- [Release gates](docs/RELEASE_GATES.md) contain exact historical findings,
-  proposed path removals, author-email treatment, hosted-surface coverage and a
-  comparison of coordinated rewriting versus a fresh public snapshot.
-- Essential assets, provenance and notices remain intact. No history rewrite,
-  remote deletion, visibility change, release, deployment or permission-request sending occurred.
-  Ignored local briefs and unrelated work remain untouched.
+Started clean at fetched `develop` / HEAD `9f67bdb56218bd947b4ccff3c6a8a2a77032ded3`.
+[PR #36](https://github.com/galind/zweigesicht-1/pull/36) is merged; its final head
+`4bb4b8f` has the same tree. `main` remains `1139992a8e64078f2f62de2f7303bf2b118805d7`.
+The previous collision, diagnostics and chooser fixes are present.
 
-## Verification
+Current work is on `codex/deep-implementation-review`, based on that develop.
+Its Vercel Git deployment is disabled. Push and a PR targeting develop are
+authorized; merge, deployment and publication are not.
 
-Workspace cleanup: archived 1.47 GB of old local reviews, comparison downloads and
-legacy briefs outside the checkout with per-file hashes. Removed 54 MB of generated
-leftovers. Assets now occupy 145 MB; artifacts 175 MB. Tracked assets, provenance
-and licenses are unchanged. Export removes completed checkpoints and avoids a
-duplicate GLB write; optimization leaves gzip packaging to runtime preparation.
-Cached CAD pipeline, Meshopt byte-identity verification, 114 retained-input runtime
-checks, original-source hashes, 82 tests, inventory and production build passed.
+## Review changes and next action
 
-Exposure review: 267 remote commits / 1,680 blobs; 273 local commits / 1,727 blobs;
-seven decoded gzip versions; commit messages and email metadata; PR #1–#25
-patches/discussions; 20 logs and empty artifact listings from 10 PR-head runs.
-No checked credential signatures matched. Coverage gaps are explicit in the gates.
+- Explorer uses one active-panel value, one selection classification per pass,
+  and a shared policy for raw poses, finishes, visibility and hand registration.
+  Raw catalog subtree hands no longer animate as if they were fitted.
+- Clock-only rendering no longer rebuilds React snapshots or diagnostic audits.
+  Camera/presentation updates, explicit inspection/WebMCP and automatic quality
+  remain live. No wall-clock performance gain has been measured.
+- Workshop shares camera capture/restore across detail, workbench and Retry;
+  UI inventory changes only after the controller accepts workspace navigation.
+- Bench context loss invalidates unfinished loading/compilation, and late pointer
+  capture after route exit releases the old canvas without touching another view.
+- Focused CPU regressions cover the affected transitions. Mechanical inputs,
+  source assets, motion laws and dependency locks are unchanged.
 
-Preparation checks passed: 82 tests, inventory validation, typecheck/lint,
-production build, 101 inventory path-version hashes, 22 local Markdown links,
-JSON validity, preserved runtime/license/notice bytes and changed-file formatting.
-Prior browser checks remain dated evidence; this documentation/configuration
-change does not certify physical devices, mechanical behavior or live deployment.
+The second pass removed duplicate spread rebuilds, two test-only Workshop helpers,
+and selection changes preceding refused workspace navigation. Application head
+`602574a` passed [GitHub CI](https://github.com/galind/zweigesicht-1/actions/runs/41326731178):
+198 tests, inventory validation, typecheck, lint, production and Vercel builds;
+[holder-assets validation](https://github.com/galind/zweigesicht-1/actions/runs/41326731213)
+also passed. Static review and `git diff --check` pass.
+[PR #37](https://github.com/galind/zweigesicht-1/pull/37) targets develop.
+Next: human review of the PR; exact final-head CI is recorded there.
+No local tests, builds, CAD calculations or browser automation have run. Exact-head
+CI results are recorded in the PR; browser focus/graphics behavior remains
+unverified by this review. Prior evidence below is historical.
 
-## Outstanding publication decisions from the prior audit
+## Current illustration and retained limits
 
-1. Obtain maker permission for current and historical derived assets, or approve
-   code-only distribution with externally supplied assets and revised setup/CI.
-2. Choose a fresh public repository with this original retained private
-   (recommended), or authorize a coordinated history rewrite and separate hosted
-   cleanup. Decide internal-report retention and author-email privacy.
-3. Review and authorize the concrete remediation, then verify the approved result
-   before separately authorizing public visibility. Making this original public
-   also requires completing the older/push/manual Actions and hosted-content review.
+Explorer, completed Workshop and assembled Bench share prescribed **3 Hz /
+21,600 beats per hour** escapement/train motion, all seven display packets and
+[current-local-time fitted hands](docs/CURRENT_TIME_HANDS.md) on both displays.
+The 93/137 and 214/217 sticking assumptions, balance amplitude, recoil, existing
+hairspring path, authored phases, fittings and materials are retained.
 
-Server-side branch protection is now verified above; production qualification remains unverified.
-Applicable physical-device, accessibility/usability, mechanical and clean-machine
-CAD reproduction gates remain outstanding. Merging preparation or releasing
-`develop` to `main` does not authorize publication.
+Explorer separation holds the last train/barrel/hairspring and hand pose relative
+to presentation, resuming only at displayed zero separation. Inventory and
+Workshop Undo restore static endpoints. Hidden time is excluded; hand wall-clock
+resynchronization never advances paused train time. Bench flips the whole parent
+and retains reference internal geometry for visitor collisions.
+
+The [power-source investigation](docs/POWER_SOURCE_STUDY.md) confirms the nominal
+series connection. Barrel I's drum is held; barrel II retains `−E/3600` and its
+24,000-active-second mean period. **Mainspring deformation, faithful attachments
+and intermediate arbor motion remain incomplete.** No equal-unwinding law,
+energy, torque, power reserve, reset or self-sustaining behavior is invented.
+
+Hand/marker, broad-lance, central Lance/ring and source-fit overlaps remain
+explicit, as do invalid/non-solid source exceptions and the approximately 45 nm
+rear-hour margin. Sampled and planar clearance evidence is not continuous
+whole-assembly or manufacturing certification. Source geometry is unchanged.
+
+## Prior runtime and hosted evidence
+
+At application milestone `5b8f26a`, 27 focused tests, typecheck, lint, production
+build and 31 browser checks passed locally. Across 2,663 inspected frames,
+including 595 paused frames, independent point transforms agreed within
+2.85e-14 mm. A 25-second Chrome interval retained 135 geometries / 8 textures;
+frame p95 was 16.7 ms and movement-update p95 0.6 ms. These are **historical**
+results, not a rerun of this review or physical-device qualification.
+
+PR #34's integration CI on `c127cc8` passed 162 tests, inventory, typecheck, lint
+and both builds. Its hosted delivery checks verified the three approved optimized
+Bench GLBs and removal of old public holder STL URLs. This review does not change
+or re-verify UAT. Original holder files, downloads, caches and detailed local
+CAD/browser evidence remain outside Git.
+
+The full preceding progress record, exact run links and milestone measurements
+are preserved at [the review baseline](https://github.com/galind/zweigesicht-1/blob/0f7d1ea7f23d6bec34bf501675a83f38c099f9c3/PROGRESS.md).
+Mechanical reports and provenance remain in `docs/` and `assets/source-manifest/`;
+use their recorded revisions when reproducing historical investigations.
+
+## Outstanding release gates
+
+Maker redistribution permission, mechanical/expert acceptance, representative
+accessibility/usability review, physical-device qualification and clean-machine
+CAD reproduction remain outstanding. Repository visibility is public; that does
+not clear redistribution rights. The [release gates](docs/RELEASE_GATES.md) retain
+history remediation decisions and the [permission request](docs/ASSET_PERMISSION_REQUEST.md)
+remains unsent. Original code/documentation use MIT; maker design/CAD and derivatives do not.
