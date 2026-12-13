@@ -25,6 +25,7 @@ function fixture(staticIds = []) {
   for (const id of [
     ...MOVEMENT.packets.flatMap((p) => p.members),
     MOVEMENT.spring.id,
+    ...MOVEMENT.mainsprings.map(m => m.id),
     ...staticIds,
   ]) {
     const p = manifest.instances.find((p) => p.id === id),
@@ -95,6 +96,8 @@ test("nominal 3 Hz, two beats per oscillation and all shaft periods agree indepe
     center: 3600,
     transfer: 7800,
     barrel: 24000,
+    arborI: 48000,
+    arborII: 48000,
     cannon1: 3600,
     motion1: 10800,
     hour1: 43200,
@@ -331,7 +334,7 @@ test("loader rejects missing and corrupt motion assets", async () => {
 
 // All leaves outside the explicit moving packets and deforming spring stay static.
 test("unregistered catalog hands, winding, setting and excluded leaves stay static through lifecycle changes", () => {
-  const moving = new Set([...MOVEMENT.packets.flatMap(p => p.members), MOVEMENT.spring.id]);
+  const moving = new Set([...MOVEMENT.packets.flatMap(p => p.members), MOVEMENT.spring.id, ...MOVEMENT.mainsprings.map(m => m.id)]);
   const ids = manifest.instances.filter(p => !p.isAssembly && !moving.has(p.id)).map(p => p.id);
   assert.ok(ids.length > 300);
   const { run, meshes } = fixture(ids);
@@ -354,9 +357,9 @@ test("unregistered catalog hands, winding, setting and excluded leaves stay stat
 test("complete display scope matches source occurrences, axes, signed ratios and independent rigid rotations", () => {
   const study = read("../assets/source-manifest/motion-works-study.json");
   const expected = { cannon1: [-1, 540], motion1: [1, 1620], hour1: [-1, 6480], motion2: [-1, 1620], motion3: [-1, 1620], cannon2: [1, 540], hour2: [1, 6480] };
-  const additions = MOVEMENT.packets.slice(8);
+  const additions = MOVEMENT.packets.slice(8, 15);
   assert.deepEqual(additions.map(p => p.name), Object.keys(expected));
-  assert.equal(new Set(MOVEMENT.packets.flatMap(p => p.members)).size, 41);
+  assert.equal(new Set(MOVEMENT.packets.flatMap(p => p.members)).size, 47);
   const {run, meshes} = fixture();
   const bases = new Map([...meshes].map(([id, mesh]) => [id, mesh.matrix.clone()]));
   for (const p of additions) {
@@ -483,4 +486,118 @@ test("displaced shafts carry motion through inspection, flipped poses and reasse
     }
     run.dispose();
   }
+});
+
+// Intersect the actual display triangles with one horizontal plane. Only
+// proper crossings count, since neighboring segments share endpoints.
+function section(mesh, z) {
+  const { index, attributes: { position } } = mesh.geometry;
+  const vertices = Array.from({ length: position.count }, (_, i) =>
+    new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrix));
+  const result = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const points = [];
+    for (let j = 0; j < 3; j++) {
+      const a = vertices[index.getX(i + j)], b = vertices[index.getX(i + (j + 1) % 3)];
+      if ((a.z < z) !== (b.z < z))
+        points.push(a.clone().lerp(b, (z - a.z) / (b.z - a.z)));
+    }
+    if (points.length === 2) result.push(points.sort((a, b) => a.x - b.x));
+  }
+  assert.ok(result.length, "empty section");
+  return result.sort(([a], [b]) => a.x - b.x);
+}
+
+function checkCrossings(left, right, label) {
+  const side = (a, b, p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+  const opposite = (a, b) => (a > 1e-10 && b < -1e-10) || (a < -1e-10 && b > 1e-10);
+  for (let i = 0; i < left.length; i++) {
+    const [a, b] = left[i];
+    for (let j = left === right ? i + 1 : 0; j < right.length; j++) {
+      const [c, d] = right[j];
+      if (c.x > b.x) break;
+      if (d.x < a.x) continue;
+      if (opposite(side(a, b, c), side(a, b, d)) && opposite(side(c, d, a), side(c, d, b)))
+        assert.fail(label);
+    }
+  }
+}
+
+test("series barrels share release and preserve the rendered strip through separation", async () => {
+  const { GLTFLoader } = await import("../explorer/node_modules/three/examples/jsm/loaders/GLTFLoader.js");
+  const { MeshoptDecoder } = await import("../explorer/node_modules/three/examples/jsm/libs/meshopt_decoder.module.js");
+  const paths = read("../explorer/public/models/asset-paths.json");
+  const bytes = fs.readFileSync(new URL("../explorer/public" + paths.overview, import.meta.url));
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    .parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), "");
+  const evidence = read("../assets/source-manifest/power-source.json").members;
+  const { meshes, run: initial } = fixture([evidence.drumI.id]);
+  initial.dispose();
+  const part = key => meshes.get(evidence[key].id);
+  for (const key of ["arborI", "arborII", "drumI", "drumII", "ratchetI", "ratchetII"])
+    part(key).geometry = scene.getObjectByName(evidence[key].id).geometry;
+  const ids = ["I", "II"].map((side, i) => {
+    const packet = MOVEMENT.packets.find(p => p.name === "arbor" + side);
+    assert.deepEqual(packet.members, ["arbor", "ratchet", "screw"].map(k => evidence[k + side].id));
+    assert.deepEqual(packet.ratio, [i ? -1 : 1, 7200]);
+    const id = evidence["spring" + side].id;
+    const mesh = meshes.get(id);
+    close(mesh.matrix.elements[10], -1);
+    close(mesh.matrix.elements[12], packet.pivot[0]);
+    close(mesh.matrix.elements[13], packet.pivot[1]);
+    mesh.geometry = scene.getObjectByName(id).geometry;
+    return id;
+  });
+  const run = new RunningMovement(buffer, meshes);
+  const original = ids.map(id => meshes.get(id).geometry);
+  const point = (p, i) => new THREE.Vector3().fromBufferAttribute(p, i);
+  const face = (g, i) => {
+    const v = j => point(g.attributes.position, g.index.getX(i + j));
+    return v(1).sub(v(0)).cross(v(2).sub(v(0)));
+  };
+  for (const seconds of [0, 1, 600, 1200, 2000, 2400, 3000, 3334, ...Array.from({ length: 64 }, (_, i) => (i + 1) * 750), 1e9]) {
+    run.clock.suspend();
+    run.clock.seconds = seconds;
+    run.update(0, true);
+    const q = run.pose.escape / 7200;
+    const teeth = key => section(part(key), -0.97).filter(([a, b]) => a.x < .3 && b.x > -.3);
+    const first = teeth("ratchetI"), second = teeth("ratchetII");
+    assert.ok(first.length && second.length);
+    checkCrossings(first, second, `ratchet pair at ${seconds}s`);
+    for (const key of ["I", "II"]) {
+      const z = key === "I" ? -3.25 : -3.14;
+      const strip = section(part("spring" + key), z);
+      checkCrossings(strip, strip, `self intersection ${key} at ${seconds}s`);
+      for (const neighbor of ["arbor", "drum"])
+        checkCrossings(strip, section(part(neighbor + key), z), `${neighbor} ${key} at ${seconds}s`);
+    }
+    ids.forEach((id, side) => {
+      const g = meshes.get(id).geometry, src = original[side];
+      assert.notEqual(g, src);
+      const drum = side ? -2 * q : 0;
+      for (let i = 0; i < g.attributes.position.count; i++) {
+        const a = point(src.attributes.position, i), b = point(g.attributes.position, i);
+        const r = Math.hypot(a.x, a.y);
+        close(r, Math.hypot(b.x, b.y), 1e-6);
+        close(a.z, b.z);
+        close(point(g.attributes.normal, i).length(), 1, 1e-6);
+        if (r >= 5 || (r <= 1.8 && (q <= 15 || q >= 25))) {
+          const angle = drum + (r >= 5 ? 0 : Math.min(q, 20));
+          a.applyAxisAngle(new THREE.Vector3(0, 0, -1), angle * Math.PI / 180);
+          assert.ok(a.distanceTo(b) < 1e-6);
+        }
+      }
+      for (let i = 0; i < g.index.count; i += 3) {
+        const a = face(src, i), b = face(g, i);
+        if (a.lengthSq() < 1e-18) continue;
+        b.applyAxisAngle(new THREE.Vector3(0, 0, 1), drum * Math.PI / 180);
+        assert.ok(a.dot(b) > 0, `inverted face ${i / 3} at ${seconds}s`);
+      }
+    });
+    const held = ids.map(id => meshes.get(id).geometry.attributes.position.array.slice());
+    run.update(5000, false, true);
+    ids.forEach((id, i) => assert.deepEqual(meshes.get(id).geometry.attributes.position.array, held[i]));
+  }
+  run.dispose();
+  ids.forEach((id, i) => assert.equal(meshes.get(id).geometry, original[i]));
 });

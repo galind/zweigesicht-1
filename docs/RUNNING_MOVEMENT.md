@@ -1,7 +1,7 @@
 # Prescribed running movement
 
 Implemented on `codex/escapement-clearance-study`, from the verified
-research milestone `4785cc2`. Current behavior updated 31 October 2026. This is an automatically
+research milestone `4785cc2`. Current behavior updated 13 December 2026. This is an automatically
 running **kinematic illustration**, not a physical escapement simulation.
 Publication and mechanical acceptance remain subject to [release gates](RELEASE_GATES.md).
 
@@ -28,7 +28,7 @@ original raised terminal and source's small staff cylinder. The original overvie
 and catalog files and source CAD remain unchanged. The rear display phase
 overrides are documented below.
 
-The 13 drive-train leaves and 13 display leaves use world +Z
+The 13 drive-train leaves, six arbor assembly leaves and 13 display leaves use world +Z
 increments from the **accumulated** escape angle E, after the existing display poses:
 
 | Packet | Definitions | Angle/E |
@@ -39,6 +39,8 @@ increments from the **accumulated** escape angle E, after the existing display p
 | Center | 93, 94, 95 | −1/540 |
 | Transfer | 96 | 1/1170 |
 | Barrel II drum/lid | 85, 86 | −1/3600 |
+| Arbor I, wheel and screw | 87, 131, 192 (I) | +1/7200 |
+| Arbor II, wheel and screw | 87, 131, 192 (II) | −1/7200 |
 | Cannon pinion 1 | 137 | −1/540 |
 | Motion works 1 | 210, 211 | +1/1620 |
 | Hour wheel 1 | 141, 142 | −1/6480 |
@@ -54,15 +56,12 @@ rotation, conjugated into the leaf's reference coordinates so inspection poses
 carry that shaft with the part, including reversed local axes. The third, seconds and transfer display
 phases remain +16.6°, +2.3° and +6.25° in world coordinates.
 
-The [31 October power-source investigation](POWER_SOURCE_STUDY.md) confirms the
-series connection and distinguishes the held barrel-I drum/winding train from
-the unresolved intermediate arbors, wheels, screws and spring deformation.
-Those unresolved parts retain their static source representations; no additional
-power-source packet is enabled. [Fitted hands now show current local time](CURRENT_TIME_HANDS.md),
-with fresh moving-hand clearance findings and illustrative setting offsets. The barrel-II drum/lid rotates around its frozen
-mainspring as the study's explicitly illustrative boundary. The studied source
-fit clears those rotating surfaces, but this does not depict spring attachment,
-unwinding, energy storage or load sharing. The front/transfer extension uses the user-authorized sticking assumption
+The [power-source study](POWER_SOURCE_STUDY.md) documents the series connection.
+The illustration assumes equal release, holds drum I and flexes both schematic
+springs up to 20° relative to their drums. The inner ends begin slipping after
+15° of arbor travel. Hook engagement, torque and stored energy remain unresolved.
+[Fitted hands show current local time](CURRENT_TIME_HANDS.md) with illustrative
+setting offsets. The front/transfer extension uses the user-authorized sticking assumption
 at 93/137. The [rear extension](REAR_DISPLAY_ANIMATION.md) models 214/217 as
 sticking 1:1 and installs the two jointly reviewed rear packet phases. Those
 phases resolve sampled nominal mesh conflicts but retain the ~45 nm rear-hour
@@ -124,6 +123,8 @@ would depend on assuming a 60-second seconds-shaft revolution. The subsequent
 | Center | −0.1 | 3,600 s (1 h) |
 | Transfer | +3/65 | 7,800 s (2 h 10 min) |
 | Barrel II drum/lid | −0.015 | 24,000 s (6 h 40 min) |
+| Arbor I, wheel and screw | +0.0075 | 48,000 s (13 h 20 min) |
+| Arbor II, wheel and screw | −0.0075 | 48,000 s (13 h 20 min) |
 | Cannon pinion 1 | −0.1 | 3,600 s (1 h) |
 | Motion works 1 | +1/30 | 10,800 s (3 h) |
 | Hour wheel 1 | −1/120 | 43,200 s (12 h) |

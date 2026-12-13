@@ -1,4 +1,45 @@
-# Normal-running power source — 31 October 2026
+# Twin-barrel animation — 13 December 2026
+
+The current Explorer adds an illustrative equal split to the October study below.
+The source evidence establishes the series connection. The speed split, twist
+profile and slip limit are authored assumptions, pending mechanical review.
+
+With the same accumulated escape phase E as the train, set q = E/7200 degrees.
+This retains the tiny initial phase and recoil. Drum I stays fixed, drum II
+turns by −2q, and the arbor assemblies turn by +q and −q respectively. Each
+assembly includes the keyed wheel and retaining screw rotating around the
+arbor axis. Wheel I retains its eccentric mounting. One arbor turn takes
+48,000 active seconds on average. No winding or setting interaction is added.
+
+Both local spring axes point down. Each mesh receives its drum rotation plus
+a world-positive relative twist at the core. The twist weight falls smoothly
+from one at radius 1.8 mm to zero at 5 mm, leaving the measured terminal
+regions rigid. Each update starts from immutable source vertices and transforms
+normals with the inverse transpose. Vertex radius and height are preserved,
+while strip length and thickness can change. The supplied hook gaps remain.
+
+For the first 15° (about 33 minutes of active time), the inner region follows
+the arbor. Over the next 10° of arbor travel, relative twist increases by
+x − x²/20 degrees, where x = q − 15°. At 25° of travel (about 56 minutes),
+twist reaches 20° and stays there. The inner region then slips freely relative
+to the arbor. This avoids indefinitely shearing a short strip or resetting
+the running train. It does not represent actual slipping, a full unwinding
+cycle, an initial winding state or a reserve estimate.
+
+The [controller tests](../tests/running-movement.test.mjs) load the shipped
+overview mesh and sample 64 evenly spaced times over a full mean arbor turn
+plus startup, transition and long-duration poses. They check triangle orientation,
+normal length, terminal motion, vertex radii and heights, held poses and restoration.
+No proper crossings were detected in spring midsections against themselves,
+their arbors or drums, or between the two wheel sections at world Z = −0.97 mm.
+These samples exclude tangencies, containment, lid and whole-solid clearance,
+and do not certify continuous contact behavior or manufacturing tolerances.
+
+## Historical investigation
+
+The following records the original static implementation and evidence limits.
+
+## Normal-running power source — 31 October 2026
 
 Investigated from clean `d29820e` on `codex/escapement-clearance-study`.
 **No additional power-source motion is justified by the available evidence.**
