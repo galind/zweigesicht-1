@@ -19,7 +19,7 @@ async function viewer(page) {
         for (let f = key && el[key]; f; f = f.return)
           for (let h = f.memoizedState; h; h = h.next) {
             const v = h.memoizedState?.current;
-            if (v?.runningMovement && (v.ready || v.status?.ready)) {
+            if (v?.runningMovement && v.ready) {
               window.movementAudit = v;
               return true;
             }
@@ -76,7 +76,7 @@ try {
   await page.goto(base, { waitUntil: "networkidle" });
   await viewer(page);
   await page.waitForTimeout(1500);
-  let state = await page.evaluate(() => ({
+  const state = await page.evaluate(() => ({
     active: window.movementAudit.runningMovement.active,
     pose: window.movementAudit.runningMovement.pose,
     render: window.movementAudit.renderCount,
@@ -433,74 +433,6 @@ try {
     "Explorer cleanup stops RAF and restores geometry",
     explorerCleanup.dead && !explorerCleanup.frame && !explorerCleanup.active && explorerCleanup.stopped,
     explorerCleanup,
-  );
-  // Route exit disposes the old animation resources and RAF owner.
-  await page.evaluate(() => {
-    window.oldMovement = window.movementAudit;
-  });
-  await page.goto(base + "/workshop?mode=easy", { waitUntil: "networkidle" });
-  await viewer(page);
-  state = await page.evaluate(() => ({
-    active: window.movementAudit.runningMovement.active,
-    pieces: window.movementAudit.pieces.size,
-  }));
-  check("Incomplete Workshop is static", !state.active, state);
-  await page.screenshot({ path: root + "/workshop-partial.png" });
-  // Fixture the final inventory through the existing controller update entrypoint.
-  const workshop = await page.evaluate(async () => {
-    const v = window.movementAudit;
-    v.update(new Set(v.manifest.finalLeafIds), null, true);
-    await new Promise((r) => setTimeout(r, 300));
-    const r=v.runningMovement, complete = r.active;
-    const d=new Date(),civil=(d.getHours()%12)*3600+d.getMinutes()*60+d.getSeconds()+d.getMilliseconds()/1000;
-    return { complete, handEntries:r.hands.entries.length, handApplied:r.hands.applied,
-      accuracy:Math.abs(r.hands.seconds-civil), moved:r.hands.entries.every(e=>!e.mesh.matrix.equals(e.reference)) };
-  });
-  await displayScope(page, "Completed Workshop");
-  check('Completed Workshop shows current time with all five hands and bushings',workshop.handEntries===10 && workshop.handApplied && workshop.moved && workshop.accuracy<.4,workshop);
-  const undone = await page.evaluate(async () => {
-    const v = window.movementAudit;
-    v.update(new Set(v.manifest.initialLeafIds), null, true);
-    await new Promise((r) => setTimeout(r, 100));
-    return {active:v.runningMovement.active, handsApplied:v.runningMovement.hands.applied};
-  });
-  check("Workshop completion runs and Undo stops", workshop.complete && !undone.active && !undone.handsApplied, { ...workshop, undone });
-  const playCleanup = await page.evaluate(() => {
-    const v = window.movementAudit;
-    v.dispose();
-    return { dead: v.dead, frame: v.frame };
-  });
-  check("Workshop cleanup stops RAF", playCleanup.dead && !playCleanup.frame, playCleanup);
-  await page.goto(base + "/bench?inspect=1", { waitUntil: "networkidle" });
-  await viewer(page);
-  await page.waitForTimeout(1000);
-  state = await page.evaluate(() => ({
-    active: window.movementAudit.runningMovement.active,
-    ready: window.movementAudit.status.ready,
-  }));
-  check("Bench assembled movement runs", state.active, state);
-  await displayScope(page, "Bench");
-  await page.getByRole("button", { name: "Start exploring", exact: true }).click();
-  await page.waitForTimeout(300);
-  await page.keyboard.press("f");
-  await page.waitForTimeout(1300);
-  check(
-    "Bench flip preserves running child motion",
-    await page.evaluate(() => window.movementAudit.runningMovement.active),
-  );
-  await page.screenshot({ path: root + "/bench.png" });
-  const cleanup = await page.evaluate(() => {
-    const v = window.movementAudit,
-      r = v.runningMovement;
-    v.dispose();
-    const result = { frame: v.frame, active: r.active, dead: v.dead };
-    v.dispose();
-    return result;
-  });
-  check(
-    "Disposal stops animation and restores geometry",
-    !cleanup.frame && !cleanup.active && cleanup.dead,
-    cleanup,
   );
   check("No browser runtime or shader errors", report.errors.length === 0, report.errors);
   check(

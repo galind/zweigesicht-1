@@ -54,9 +54,7 @@ other nine with 15 further occurrence phases, preserving joined packets and
 leaving crown/click and escapement phases fixed. All 12 initial tooth pairs are
 clear; d144 remains an open shell and d27 is an invalid source dial solid.
 
-Explorer retains raw `assembled` matrices and uses a display override; Workshop
-derives its rendered seats from unchanged base targets; walking uses the same
-posed mesh for rendering and collision. Source GLBs and mesh buffers are
+Explorer retains raw `assembled` matrices and uses a display override. Source GLBs and mesh buffers are
 unchanged. Raw-source pose error intentionally includes all 18 phased occurrences; compare presentation pose separately. See the review for reproduction, per-pair local
 close-ups, provenance, source-shell limitations and the lack of dynamic or
 mechanical certification.
@@ -103,23 +101,8 @@ exact source occurrences, independently of shared definition names:
 The explorer follows actual loaded case/dial availability, including toggles,
 partial load failure and whole-movement selection. Inventory retains dial screws and the washer
 only with the fitted dials; the original catalog still supports explicit
-individual-part inspection. The walking movement remains uncased and undialed,
-so its two resting poses omit all nine leaves from rendering and collision.
-The separately stored case and dials on the mat do not enable fittings on the
-working movement. Workshop has no case and therefore omits the six clamps/fasteners; its two dial screws remain explicit
-placements after the central dial. This is a presentation/configuration decision,
-not deletion or modification of the original CAD or certification of service order.
+individual-part inspection.
 All source poses, geometry, reviewed phases and finishes remain unchanged.
-
-## Workshop membership and dependencies
-
-[play-manifest.json](../assets/authored/play-manifest.json), version `play-5`, is the sole membership/dependency representation. The 259-leaf finish contains 216 selected movement and 43 dial/hand leaves; 106 source leaves are explicitly excluded. It uses Fine central and Lance small hands with static 10:10:00 assembly endpoints, without the case. Completed Workshop hands show current local time; Undo restores the static endpoints. Its stored base targets contain five corrected blade endpoints and 254 exact source endpoints. The separate 18 reviewed occurrence phases are applied at load to their seats, meshes and bounds; final rendered poses therefore differ from source for those five blades and 18 wheel-packet components. The save shape is unchanged. Existing `play-4` histories migrate by removing the six retired case-fitting actions and replay-validating the remaining progress; invalid histories still fail validation.
-
-The shared mainplate subtree has 18 leaves: 16 remain fitted (plate, eight direct jewels, two pins and five Incabloc leaves), while radial d201 screws `194_11`/`194_12` are player placements. They wait for the complete central dial and precede its hands. Their source-local +Z withdrawal axes transform into radial XY directions; the original head/shank and mainplate seat faces are recorded in `explosion.json`. Guided edge cameras are presentation choices, not screw-turn simulation.
-
-Easy places prepared packets directly. Hard builds 35 multi-leaf packets on an unmodeled fixture and explicitly transfers them; the fixture adds no inventory. All prerequisites are stable IDs in the manifest. Main-watch host/cover relations use source geometry; broader meshing/setting dependencies and requiring all movement work before either dial are conservative puzzle assumptions. Barrel arbors and springs precede covers. The balance-bridge diamond setting waits for the shock-protection retaining spring: installing it sooner blocked the cap jewel from both sides in the recorded reverse-order run (cap jewel Z −4.430…−4.350 mm; diamond setting −5.600…−4.600 mm). This guard does not impose order on independent studs/pins.
-
-The inventory validator checks exact membership, geometry availability, hashes, endpoints, deferrals and 40 legal graph traversals per level. Browser and sampled surface-ray checks establish visible access only, not swept-solid clearance, spring loading, tolerance, holding feasibility or servicing safety. Diamond recovery is mandatory; d111 partial tessellation and d27 invalid-BRep recovery remain explicit exceptions.
 
 ## Reproduce and verify assets
 

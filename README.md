@@ -4,10 +4,8 @@ An interactive 3D explorer of Marco Lang's Zweigesicht-1 / ML-01 watch movement,
 built with React, TypeScript and Three.js from the maker's CAD assembly.
 
 Inspect and isolate components, explore six mechanism groups, separate the
-assembly, and choose case, dial and hand appearances. A separate Workshop at
-`/workshop` offers Easy and Hard assembly puzzles with optional placement help,
-Undo and local saves. The assembled movement includes a continuously running prescribed escapement and
-train illustration, including both display trains and
+assembly, and choose case, dial and hand appearances.
+The assembled movement animates the escapement, gear train, both display trains and
 [current-local-time hands](docs/CURRENT_TIME_HANDS.md). The [power-source study](docs/POWER_SOURCE_STUDY.md)
 identifies the series connection; spring unwinding and intermediate arbor motion
 remain explicitly incomplete. Separation holds the last motion pose. Timing, assembly paths
@@ -33,35 +31,16 @@ npm --prefix explorer run build
 npm --prefix explorer start -- --hostname 127.0.0.1 --port 4176
 ```
 
-Workshop's homepage entry appears in development and Vercel Preview builds;
-it is hidden in production. Direct `/workshop` access remains available.
-Fresh direct visits choose a difficulty on Workshop; valid saves resume.
-Workshop is excluded from indexing and the sitemap.
-
-## Explore the workbench
-
-The homepage’s **Explore it in first person** invitation introduces `/bench`: a
-first-person, miniature-scale view of the illustrated movement, its holders and detached
-watch parts. It opens `/bench` directly, where the controls appear while the scene
-loads. **Start exploring** captures the mouse only after an explicit action.
-This experience requires a keyboard and mouse. Touch-only devices show
-**Explore on desktop** instead; direct visits explain the requirement without
-loading the scene. Local holder files
-and the Blender environment must be prepared first; see the
-[bench setup, controls, design decisions and testing strategy](docs/BENCH_EXPERIENCE.md).
-Holder downloads and generated bench assets stay out of Git; hosted delivery
-requires an approved asset source and the applicable release gates.
-
 ## Check changes
 
 ```sh
 node --test tests/*.test.mjs
-node scripts/play/validate-inventory.mjs
 npm --prefix explorer run typecheck
 npm --prefix explorer run lint
 npm --prefix explorer run build
 # With the production server running:
 node explorer/scripts/check-seo.mjs http://127.0.0.1:4176
+node scripts/review/check-staging.mjs http://127.0.0.1:4176
 ```
 
 See [architecture and extended checks](docs/LOCAL_ARCHITECTURE.md) for browser
@@ -79,15 +58,6 @@ The root `vercel.json` packages `npm --prefix explorer run build:vercel` output
 for Vercel's Git integration. Canonical/social URLs are set in
 `explorer/src/content/seo.ts` and `explorer/app/sitemap.ts`; review them before
 hosting a fork. Building locally does not authorize publication.
-
-Hosted Bench is opt-in: set `BENCH_ASSET_BASE_URL` to an approved HTTPS storage
-directory containing `movement.glb`, `dial.glb` and `environment.glb`. If required,
-set `BENCH_ASSET_TOKEN` as a sensitive Vercel build environment variable; requests
-use Bearer authentication. The build checks all three files against recorded
-runtime hashes and fails on missing or corrupt files. Holder STLs stay private; CI
-converts the recorded originals and checks geometry and transfer-size savings. Redirects are not followed.
-Without the URL, the hosted homepage omits the Bench invitation and `/bench`
-shows an unavailable message. See [Bench deployment](docs/BENCH_EXPERIENCE.md#hosted-delivery).
 
 ## Licensing and source assets
 

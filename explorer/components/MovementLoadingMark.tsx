@@ -13,7 +13,6 @@ type MovementLoadingStateProps = MovementLoadingMarkProps & {
   tone?: 'loading' | 'error';
 };
 
-/** Shared, quiet loading treatment for both movement experiences. */
 export function MovementLoadingMark({
   label,
   detail,

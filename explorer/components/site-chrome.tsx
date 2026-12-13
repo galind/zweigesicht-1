@@ -6,7 +6,6 @@ type SiteHeaderProps = ComponentProps<'header'> & {
   identityClassName?: string;
 };
 
-/** Shared brand and header frame used by both movement experiences. */
 export function SiteHeader({
   className,
   identityClassName,
