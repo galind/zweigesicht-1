@@ -40,6 +40,7 @@ npm --prefix explorer run lint
 npm --prefix explorer run build
 # With the production server running:
 node explorer/scripts/check-seo.mjs http://127.0.0.1:4176
+node scripts/review/check-staging.mjs http://127.0.0.1:4176
 ```
 
 See [architecture and extended checks](docs/LOCAL_ARCHITECTURE.md) for browser

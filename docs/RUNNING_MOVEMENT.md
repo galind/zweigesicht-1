@@ -302,7 +302,7 @@ lower rates; polished highlights can also change abruptly. This is a rendering
 limitation, not a slower clock or a new mechanical recoil law. No temporal blur,
 amplitude reduction, geometry change or extra playback control was introduced.
 
-Reproduce using the existing dependencies and local production server commands
+Reproduce on the [nominal-speed revision](https://github.com/galind/zweigesicht-1/blob/38fc38a8a60dc4ef9632bed82db594976f75a4dd/scripts/movement/record-nominal-validation.mjs) using the dependencies and local production server commands
 below, with a separate evidence directory:
 
 ```sh
@@ -429,7 +429,8 @@ binary alongside it. Both final runtime outputs are allowlisted for Git and buil
 Original CAD, study BReps, screenshots, caches and experimental geometry remain
 ignored. No push, PR, merge, deployment or publication is part of this milestone.
 
-The original `node scripts/movement/record-validation.mjs` records a complete
-geometry/runtime audit. For the nominal-speed milestone, use
-`node scripts/movement/record-nominal-validation.mjs`; it preserves the earlier
-geometry evidence and records the separate speed validation.
+The [original audit recorder](https://github.com/galind/zweigesicht-1/blob/bdf8259bacf78d8e95455a8183b6f9589a9d09ae/scripts/movement/record-validation.mjs)
+and [nominal-speed recorder](https://github.com/galind/zweigesicht-1/blob/38fc38a8a60dc4ef9632bed82db594976f75a4dd/scripts/movement/record-nominal-validation.mjs)
+depend on their respective builds and local evidence. Use the linked revisions
+to reproduce the [geometry audit](../assets/source-manifest/running-movement.json)
+and [speed audit](../assets/source-manifest/nominal-operating-speed.json).

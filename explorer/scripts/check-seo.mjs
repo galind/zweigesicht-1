@@ -23,7 +23,6 @@ const get = async (path, userAgent = 'Twitterbot') => {
 for (const path of ['/', '/?no3d=1&part=unknown']) {
   const raw = await get(path);
   const html = raw.replace(/<script\b[\s\S]*?<\/script>/gi, '');
-  assert.doesNotMatch(html, /Be a watchmaker|Explore it in first person/i);
   const tags = [...html.matchAll(/<(?:meta|link)\b([^>]+)>/g)].map(
     ([, attrs]) =>
       Object.fromEntries(
@@ -178,27 +177,6 @@ assert.equal(
   '71ba2d17122578edad6cbecdac4685158cec38a40c837ecf1cdfa211dddff970',
   'social image matches the user-supplied capture',
 );
-for (const path of [
-  '/workshop',
-  '/workshop?mode=hard',
-  '/bench',
-  '/bench-local/movement.glb',
-  '/play',
-  '/play?mode=hard&utm_source=share',
-  '/movement/',
-  '/movement/shock-indicator/',
-  '/finishing/',
-  '/sources/',
-  '/movement/not-a-component/',
-  '/images/ml01-balance-assembly.webp',
-  '/images/zweigesicht-1-shock-indicator.webp',
-]) {
-  assert.equal(
-    (await fetch(new URL(path, base))).status,
-    404,
-    `${path} removed`,
-  );
-}
 console.log(
-  'PASS robots, homepage-only sitemap, current social image hash and removed routes/assets',
+  'PASS robots, homepage-only sitemap, current social image hash',
 );

@@ -45,7 +45,8 @@ Run these commands from the repository root after the basic checks in the
 
 The HTTP metadata check covers homepage social cards in the initial
 HTML for X, Facebook and LinkedIn crawler user agents, clean canonical URLs for
-query-string links, removed routes, and delivery of the preview image.
+query-string links and delivery of the preview image. The delivery check verifies
+the movement payload hash and retired routes on the local build or live UAT.
 Actual platform preview rendering and cache refreshes still need a deployed check.
 
 The source/runtime regression suite additionally needs the ignored CAD inputs described in [CAD notes](CAD_NOTES.md):

@@ -181,9 +181,11 @@ OPENBLAS_NUM_THREADS=1 .venv-cad/bin/python scripts/cad/escapement-clearance/cur
 node scripts/movement/review-current-hands.mjs
 # With the existing Playwright/Chrome paths and local production server on 4178:
 MOVEMENT_EVIDENCE_ROOT=artifacts/current-time/browser node scripts/movement/browser-check.mjs http://127.0.0.1:4178
-# Historical evidence only, on the original hand-animation revision
-python3 scripts/movement/record-current-hands.py
 ```
+
+The [historical recorder](https://github.com/galind/zweigesicht-1/blob/d29820e11986256abf8d39514a73a67865004b34/scripts/movement/record-current-hands.py)
+requires the original hand-animation revision and its local evidence. The
+[recorded results](../assets/source-manifest/current-time-hands.json) remain available.
 
 CAD reproduction requires retained hash-checked original solids, the dial fit/tip
 probe outputs and prior study caches. It is not a clean-machine CAD recipe. The

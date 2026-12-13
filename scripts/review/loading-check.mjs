@@ -273,8 +273,6 @@ try {
   }
   page = await browser.newPage();
   for (const route of [
-    "/workshop",
-    "/bench",
     "/__loading",
     "/dev/loading-concepts/index.html",
     "/dev/loading-concepts/marks.tsx",

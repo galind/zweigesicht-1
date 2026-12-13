@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import movement from "../../explorer/public/models/movement-runtime.json" with { type: "json" };
 
+const liveUat = !process.argv[2];
 const origin = process.argv[2] ?? "https://zweigesicht-uat.vercel.app";
 async function get(path) {
   const response = await fetch(new URL(path, origin), {
@@ -23,40 +24,46 @@ assert.equal(manifest.file, movement.file);
 assert.equal(manifest.sha256, movement.sha256);
 const bytes = await (await get(movement.file)).arrayBuffer();
 assert.equal(createHash("sha256").update(Buffer.from(bytes)).digest("hex"), movement.sha256);
-for (const path of [
-  "/workshop",
-  "/bench",
-  "/bench-local/movement.glb",
-  "/bench-local/dial.glb",
-  "/bench-local/environment.glb",
-]) {
-  const response = await fetch(origin + path, {
-    redirect: "manual",
+
+async function checkRemoved(url) {
+  const response = await fetch(url, {
+    redirect: url.pathname.endsWith("/") ? "follow" : "manual",
     signal: AbortSignal.timeout(30000),
   });
   await response.body?.cancel();
-  assert.ok([404, 410].includes(response.status), path + " should be unavailable");
+  const allowed = liveUat ? [404, 410] : [404];
+  assert.ok(allowed.includes(response.status), `${url} returned HTTP ${response.status}`);
 }
-for (const name of ["movement.stl", "dial.stl"]) {
+
+for (const path of [
+  "/workshop",
+  "/workshop?mode=hard",
+  "/bench",
+  "/play",
+  "/play?mode=hard&utm_source=share",
+  "/movement/",
+  "/movement/shock-indicator/",
+  "/finishing/",
+  "/sources/",
+  "/movement/not-a-component/",
+  "/images/ml01-balance-assembly.webp",
+  "/images/zweigesicht-1-shock-indicator.webp",
+  "/bench-local/movement.glb",
+  "/bench-local/dial.glb",
+  "/bench-local/environment.glb",
+  "/bench-local/movement.stl",
+  "/bench-local/dial.stl",
+]) {
+  await checkRemoved(new URL(path, origin));
+}
+
+// Check old public copies only during the live UAT audit.
+if (liveUat) {
   for (const base of [
-    origin + "/bench-local/",
-    ...(process.argv[2]
-      ? []
-      : [
-          "https://juxa6femshouoyvs.public.blob.vercel-storage.com/bench-20261025/",
-          "https://zweigesicht-aqwlmf8cs-guillem-galindos-projects.vercel.app/bench-local/",
-        ]),
+    "https://juxa6femshouoyvs.public.blob.vercel-storage.com/bench-20261025/",
+    "https://zweigesicht-aqwlmf8cs-guillem-galindos-projects.vercel.app/bench-local/",
   ]) {
-    const response = await fetch(base + name, {
-      redirect: "manual",
-      signal: AbortSignal.timeout(30000),
-    });
-    await response.body?.cancel();
-    assert.ok(
-      [404, 410].includes(response.status),
-      `Legacy STL is still accessible: ${base}${name} (HTTP ${response.status})`,
-    );
-    console.log(`${new URL(base).host}/${name}: HTTP ${response.status}, original unavailable`);
+    for (const name of ["movement.stl", "dial.stl"]) await checkRemoved(new URL(name, base));
   }
 }
 console.log(

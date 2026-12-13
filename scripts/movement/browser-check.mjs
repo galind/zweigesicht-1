@@ -19,7 +19,7 @@ async function viewer(page) {
         for (let f = key && el[key]; f; f = f.return)
           for (let h = f.memoizedState; h; h = h.next) {
             const v = h.memoizedState?.current;
-            if (v?.runningMovement && (v.ready || v.status?.ready)) {
+            if (v?.runningMovement && v.ready) {
               window.movementAudit = v;
               return true;
             }

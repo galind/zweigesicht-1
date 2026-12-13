@@ -13,8 +13,12 @@ Existing source records and historical reviews remain for traceability.
 Vercel Git deployment is disabled for `codex/explorer-only`.
 
 Local static checks cover TypeScript, lint, changed JavaScript syntax and diff
-whitespace. GitHub CI must verify tests, both builds, the served movement hash
-and retired URLs. Run Staging delivery after the candidate reaches UAT.
+whitespace. [PR #39](https://github.com/galind/zweigesicht-1/pull/39) is open.
+[CI passed for bceaafc](https://github.com/galind/zweigesicht-1/actions/runs/49147695834),
+including tests, both builds, the served movement hash and retired URLs.
+The follow-up consolidates HTTP and browser checks, simplifies homepage metadata
+and links dated evidence recorders to their original commits. Verify CI on the
+latest PR head and run Staging delivery after the candidate reaches UAT.
 Device, accessibility, deployment, mechanical review and distribution approval
 remain subject to the [release gates](docs/RELEASE_GATES.md).
 
