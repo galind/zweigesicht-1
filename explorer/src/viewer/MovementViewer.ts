@@ -233,6 +233,7 @@ export class MovementViewer {
   } | null = null;
   poseDuration: number = MOTION.navigate;
   needsRender = true;
+  posePending = true;
   lastFrame = 0;
   lastNotify = 0;
   snapshotPending = false;
@@ -284,7 +285,7 @@ export class MovementViewer {
       this.controls.minDistance = 3;
       this.controls.maxDistance = 200;
       this.controls.addEventListener('start', this.manual);
-      this.controls.addEventListener('change', this.invalidate);
+      this.controls.addEventListener('change', this.cameraChanged);
       this.environment = createStudioEnvironment(this.renderer);
       this.scene.environment = this.environment.texture;
       this.scene.environmentIntensity = 0.9;
@@ -533,18 +534,20 @@ export class MovementViewer {
       return;
     this.frame = requestAnimationFrame(this.tick);
   }
-  requestRender() {
+  requestRender(updatePose = true) {
+    this.posePending ||= updatePose;
     this.needsRender = true;
     this.scheduleFrame();
   }
   invalidate = () => this.requestRender();
+  cameraChanged = () => this.requestRender(false);
   manual = () => {
     this.cameraGeneration = (this.cameraGeneration ?? 0) + 1;
     this.selectionGeneration++;
     this.restoringCamera = null;
     this.cameraUserOwned = true;
     this.travel = null;
-    this.requestRender();
+    this.cameraChanged();
   };
   onVisibility = () => {
     this.runningMovement?.clock.suspend();
@@ -610,17 +613,19 @@ export class MovementViewer {
     this.status = '';
     this.emit();
     try {
-      const response = await fetch('/models/assembly-manifest.json');
-      if (!response.ok) throw new Error('Manifest unavailable');
-      const manifest = (await response.json()) as Manifest;
-      if (this.dead || generation !== this.loadGeneration) return;
-      const paths = await fetch('/models/asset-paths.json')
-        .then((r) =>
-          r.ok
-            ? (r.json() as Promise<{ overview: string; catalog: string }>)
-            : null,
-        )
-        .catch(() => null);
+      const [manifest, paths] = await Promise.all([
+        fetch('/models/assembly-manifest.json').then((response) => {
+          if (!response.ok) throw new Error('Manifest unavailable');
+          return response.json() as Promise<Manifest>;
+        }),
+        fetch('/models/asset-paths.json')
+          .then((r) =>
+            r.ok
+              ? (r.json() as Promise<{ overview: string; catalog: string }>)
+              : null,
+          )
+          .catch(() => null),
+      ]);
       if (this.dead || generation !== this.loadGeneration) return;
       this.manifest = manifest;
       this.parts = manifest.instances;
@@ -631,58 +636,61 @@ export class MovementViewer {
         typeof paths.catalog === 'string'
       )
         this.paths = { overview: paths.overview, catalog: paths.catalog };
-      const surfaces = (
-        new URLSearchParams(location.search).get('sourcefinish') === '0'
-          ? Promise.resolve(undefined)
-          : loadSourceSurfaces(this.paths.overview)
-      ).catch((error: Error) => {
-        if (!this.dead && generation === this.loadGeneration)
-          this.sourceSurfaceError = error.message;
-        return { error };
-      });
-      const gltf = await new GLTFLoader()
+      this.diamondRecoveryError = '';
+      const overview = new GLTFLoader()
         .setMeshoptDecoder(MeshoptDecoder)
         .loadAsync(assetRequestUrl(this.paths.overview), (p) => {
-          if (!this.dead && generation === this.loadGeneration) {
-            this.transfer = transferProgress(p.loaded, p.total);
-            if (this.transfer === 100) {
-              this.loadStage = 'preparing';
-              this.transfer = null;
-            }
+          if (this.dead || generation !== this.loadGeneration) return;
+          const progress = transferProgress(p.loaded, p.total);
+          if (progress === this.transfer || this.loadStage !== 'movement') return;
+          this.transfer = progress;
+          if (progress === 100) {
+            this.loadStage = 'preparing';
+            this.transfer = null;
+          }
+          this.emit();
+        })
+        .then(({ scene }) => {
+          if (
+            !this.dead &&
+            generation === this.loadGeneration &&
+            this.loadStage === 'movement'
+          ) {
+            this.loadStage = 'preparing';
+            this.transfer = null;
             this.emit();
           }
+          return scene;
         });
-      preparedScene = gltf.scene;
-      if (!this.dead && generation === this.loadGeneration) {
-        this.loadStage = 'preparing';
-        this.transfer = null;
-        this.emit();
-      }
-      const sourceSurfaces = await surfaces;
-      if (this.dead || generation !== this.loadGeneration) {
-        return;
-      }
-      if (sourceSurfaces && 'error' in sourceSurfaces)
-        throw sourceSurfaces.error;
-      this.sourceSurfaces = sourceSurfaces;
-      this.diamondRecoveryError = '';
-      try {
-        recoveredScene = await loadRecoveredDiamond(this.parts);
-        if (this.dead || generation !== this.loadGeneration) {
-          return;
-        }
-      } catch (error) {
-        if (!this.dead && generation === this.loadGeneration)
-          this.diamondRecoveryError = String(error);
-        throw error;
-      }
+      // Keep ownership of both scenes even when a sibling fails or a retry
+      // supersedes this generation. The finally block releases unused meshes.
+      const [model, surfaces, diamond, movement] = await Promise.allSettled([
+        overview,
+        new URLSearchParams(location.search).get('sourcefinish') === '0'
+          ? undefined
+          : loadSourceSurfaces(this.paths.overview),
+        loadRecoveredDiamond(this.parts),
+        loadMovementBuffer(),
+      ]);
+      if (model.status === 'fulfilled') preparedScene = model.value;
+      if (diamond.status === 'fulfilled') recoveredScene = diamond.value;
       if (this.dead || generation !== this.loadGeneration) return;
-      const movementBuffer = await loadMovementBuffer();
-      if (this.dead || generation !== this.loadGeneration) return;
+      if (model.status === 'rejected') throw model.reason;
+      if (surfaces.status === 'rejected') {
+        this.sourceSurfaceError = surfaces.reason.message;
+        throw surfaces.reason;
+      }
+      if (diamond.status === 'rejected') {
+        this.diamondRecoveryError = String(diamond.reason);
+        throw diamond.reason;
+      }
+      if (movement.status === 'rejected') throw movement.reason;
+      this.sourceSurfaces = surfaces.value;
+      const movementBuffer = movement.value;
       this.runningMovement?.dispose();
-      this.ingest(preparedScene);
+      this.ingest(model.value);
       preparedScene = undefined;
-      this.ingest(recoveredScene);
+      this.ingest(diamond.value);
       recoveredScene = undefined;
       this.runningMovement = new RunningMovement(
         movementBuffer,
@@ -2363,7 +2371,10 @@ export class MovementViewer {
     let moving = false;
     const poseWasMoving = this.presentationMoving,
       cameraWasMoving = !!this.travel;
-    if (this.needsRender || this.presentationMoving) {
+    // Camera input still draws and publishes snapshots. Only presentation
+    // changes need to rewrite every part matrix and recheck visibility.
+    if (this.posePending || this.presentationMoving) {
+      this.posePending = false;
       moving = this.applyPose(dt);
       this.presentationMoving = moving;
       this.retargetVisibility();
@@ -2598,12 +2609,21 @@ export class MovementViewer {
       }
       return;
     }
-    if (this.frameIntervals.length > 120 && now - this.qualityChanged > 10000) {
-      const recent = this.frameIntervals.slice(-120).sort((a, b) => a - b);
-      if (recent[114] > 32 && this.renderer.getPixelRatio() > 1) {
+    const count = this.frameIntervals.length;
+    if (count < 45 || this.renderer.getPixelRatio() <= 1) return;
+    if (this.qualityChanged && now - this.qualityChanged <= 10000) return;
+    // Respond sooner to sustained overload. For intermittent stalls keep
+    // the original 10s warmup and 120-frame threshold (sorted[114] > 32).
+    const warmed = count > 120 && now > 10000;
+    const windowSize = warmed ? 120 : 45;
+    const threshold = warmed ? 6 : 36;
+    let slow = 0;
+    for (let i = count - 1; i >= count - windowSize; i--) {
+      if (this.frameIntervals[i] > 32 && ++slow >= threshold) {
         this.renderer.setPixelRatio(1);
         this.resize();
         this.qualityChanged = now;
+        return;
       }
     }
   }
@@ -2634,7 +2654,7 @@ export class MovementViewer {
     canvas.removeEventListener('webglcontextlost', this.onContextLost);
     canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.controls?.removeEventListener('start', this.manual);
-    this.controls?.removeEventListener('change', this.invalidate);
+    this.controls?.removeEventListener('change', this.cameraChanged);
     this.controls?.dispose();
     this.runningMovement?.dispose();
     this.disposeObject(this.root);

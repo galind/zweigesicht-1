@@ -99,6 +99,71 @@ const empty: ViewerSnapshot = {
   benchmarkResult: null,
   stats: {},
 };
+// Let the sheet portal mount these rows only while the finder is displayed,
+// including its closing transition. Keep the query and scope in Home.
+function CatalogResults({
+  parts, visiblePartIds, partIndex, includeAllCad, catalogQuery, available, selectPart,
+}: {
+  parts: Part[];
+  visiblePartIds: string[];
+  partIndex: ReturnType<typeof buildPartIndex>;
+  includeAllCad: boolean;
+  catalogQuery: string;
+  available: boolean;
+  selectPart: (id: string) => void;
+}) {
+  const visibleParts = new Set(visiblePartIds);
+  const filteredParts = parts.filter((p) =>
+    p.id !== 'p_0_1_1_1' &&
+    (includeAllCad || (!p.isAssembly && visibleParts.has(p.id))) &&
+    matchesPart(partIndex.get(p.id)?.search ?? '', catalogQuery),
+  );
+  const componentStatus = (p: Part) => {
+    if (visibleParts.has(p.id)) return p.isAssembly ? 'Assembly' : '';
+    if (p.isAssembly && visiblePartIds.some((id) => belongs(id, p.id)))
+      return 'Assembly · Contains displayed parts';
+    return p.isAssembly ? 'Assembly · Not shown' : 'Not shown';
+  };
+  return (
+    <>
+      <output
+        className="catalog-count"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {filteredParts.length}{' '}
+        {filteredParts.length === 1 ? 'result' : 'results'}
+      </output>
+      <div className="catalog-index">
+        {filteredParts.map((p) => (
+          <button
+            key={p.id}
+            disabled={!available}
+            data-part-id={p.id}
+            onClick={() => selectPart(p.id)}
+          >
+            <span>
+              {partLabel(p)}
+              <small>{partIndex.get(p.id)?.location}</small>
+              {componentStatus(p) && (
+                <small className="component-status">
+                  {componentStatus(p)}
+                </small>
+              )}
+            </span>
+          </button>
+        ))}
+        {!filteredParts.length && (
+          <p className="catalog-empty">
+            No matching components. Try another name or include all CAD
+            entries.
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
+
 export default function Home() {
   useTextScalePreview();
   const exploreButton = useRef<HTMLButtonElement>(null),
@@ -192,29 +257,7 @@ export default function Home() {
   }, []);
   const [catalogQuery, setCatalogQuery] = useState('');
   const [includeAllCad, setIncludeAllCad] = useState(false);
-  const visibleParts = useMemo(
-    () => new Set(s.visiblePartIds),
-    [s.visiblePartIds],
-  );
   const partIndex = useMemo(() => buildPartIndex(s.parts), [s.parts]);
-  const catalogParts = useMemo(
-    () =>
-      s.parts.filter(
-        (p) =>
-          p.id !== 'p_0_1_1_1' &&
-          (includeAllCad || (!p.isAssembly && visibleParts.has(p.id))),
-      ),
-    [s.parts, includeAllCad, visibleParts],
-  );
-  const filteredParts = catalogParts.filter((p) =>
-    matchesPart(partIndex.get(p.id)?.search ?? '', catalogQuery),
-  );
-  const componentStatus = (p: Part) => {
-    if (visibleParts.has(p.id)) return p.isAssembly ? 'Assembly' : '';
-    if (p.isAssembly && s.visiblePartIds.some((id) => belongs(id, p.id)))
-      return 'Assembly · Contains displayed parts';
-    return p.isAssembly ? 'Assembly · Not shown' : 'Not shown';
-  };
   const available = s.ready && !s.error && s.loadStage === 'ready';
   useEffect(() => {
     if (!host.current) return;
@@ -1285,40 +1328,15 @@ export default function Home() {
                 ? 'All CAD entries. Hidden geometry may load on selection.'
                 : 'Visible parts, including covered parts.'}
             </p>
-            <output
-              className="catalog-count"
-              aria-live="polite"
-              aria-atomic="true"
-            >
-              {filteredParts.length}{' '}
-              {filteredParts.length === 1 ? 'result' : 'results'}
-            </output>
-            <div className="catalog-index">
-              {filteredParts.map((p) => (
-                <button
-                  key={p.id}
-                  disabled={!available}
-                  data-part-id={p.id}
-                  onClick={() => selectPart(p.id)}
-                >
-                  <span>
-                    {partLabel(p)}
-                    <small>{partIndex.get(p.id)?.location}</small>
-                    {componentStatus(p) && (
-                      <small className="component-status">
-                        {componentStatus(p)}
-                      </small>
-                    )}
-                  </span>
-                </button>
-              ))}
-              {!filteredParts.length && (
-                <p className="catalog-empty">
-                  No matching components. Try another name or include all CAD
-                  entries.
-                </p>
-              )}
-            </div>
+            <CatalogResults
+              parts={s.parts}
+              visiblePartIds={s.visiblePartIds}
+              partIndex={partIndex}
+              includeAllCad={includeAllCad}
+              catalogQuery={catalogQuery}
+              available={available}
+              selectPart={selectPart}
+            />
           </div>
         </SheetContent>
       </Sheet>

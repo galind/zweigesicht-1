@@ -22,6 +22,7 @@ export async function runExplosionChecks(v: MovementViewer) {
     if (!rendered) return;
     for (const p of v.renderParts.values()) {
       if (!p.mesh.visible) continue;
+      if (!p.mesh.geometry.boundingBox) p.mesh.geometry.computeBoundingBox();
       const b = p.mesh.geometry.boundingBox!;
       for (let i = 0; i < 8; i++) {
         const point = new THREE.Vector3(

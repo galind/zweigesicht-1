@@ -1,8 +1,21 @@
 # Current project status
 
-Updated 13 December 2026. Setup: [README](README.md). Technical reference:
+Updated 14 December 2026. Setup: [README](README.md). Technical reference:
 [architecture](docs/LOCAL_ARCHITECTURE.md). Current review:
 [repository review and evidence boundaries](docs/REPOSITORY_REVIEW.md).
+
+## Explorer performance review — 14 December 2026
+
+On `codex/explorer-performance` from develop `0ac6de1`. The
+[paired production measurements](docs/EXPLORER_PERFORMANCE.md) show 250–278 ms
+earlier median readiness across four Chromium profiles with 80 ms simulated
+latency. Model transfer fell by 521,241 bytes on the local preview. Frame
+pacing held steady. No feature, source geometry or motion law changes.
+
+Local browser verification covered loading, failure recovery, interaction and
+UX. Verify the PR in GitHub CI, then check sustained use on physical phones
+and delivery compression on approved staging. Vercel Git deployment is
+disabled for this branch. Existing release gates still apply.
 
 ## Twin-barrel illustration — 13 December 2026
 

@@ -132,6 +132,7 @@ export async function runCameraChecks(v: MovementViewer) {
       if (!rendered) return;
       for (const p of v.renderParts.values()) {
         if (!p.mesh.visible) continue;
+        if (!p.mesh.geometry.boundingBox) p.mesh.geometry.computeBoundingBox();
         for (const corner of v.boundsCorners(p.mesh.geometry.boundingBox!)) {
           corner.applyMatrix4(p.mesh.matrixWorld).project(v.camera);
           maxNdc = Math.max(maxNdc, Math.abs(corner.x), Math.abs(corner.y));

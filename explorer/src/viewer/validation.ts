@@ -1,4 +1,4 @@
-import { assemblyFittingPresent } from '../experience/assemblyFittings';
+import { assemblyFittingPresent, DIAL_RETAINERS } from '../experience/assemblyFittings';
 import { focusRole, focusCover } from '../experience/emphasis';
 import {
   GROUPS,
@@ -24,6 +24,12 @@ async function settle(v: MovementViewer) {
   if (v.travel || v.presentationMoving)
     throw new Error('Presentation did not settle');
 }
+// The manifest has 223 movement leaves. Exclude six case mounts and the
+// alternate spring. The washer and both screws require the central dial.
+export function expectedInventorySize(dialCount: number) {
+  return 216 + dialCount - (dialCount ? 0 : DIAL_RETAINERS.size);
+}
+
 export async function runBrowserChecks(v: MovementViewer) {
   if (!v.ready) throw new Error('Movement not ready');
   const canvas = v.renderer.domElement;
@@ -35,6 +41,7 @@ export async function runBrowserChecks(v: MovementViewer) {
   ] as const satisfies readonly (keyof DialPreferences)[];
   const preferences = { ...v.state };
   const dialCount = fittedLeaves(preferences).size;
+  const expected = expectedInventorySize(dialCount);
   const checks: { name: string; pass: boolean; details?: unknown }[] = [];
   v.reset();
   await settle(v);
@@ -44,6 +51,12 @@ export async function runBrowserChecks(v: MovementViewer) {
     (id) => v.renderParts.get(id)?.source.definitionId === 'd_0_1_1_225',
   )!;
   await v.select(sample);
+  await settle(v);
+  v.reset();
+  await settle(v);
+  // Inventory draws the source meshes that are replaced while running.
+  // Include their first upload before measuring repeated view switches.
+  v.allParts();
   await settle(v);
   v.reset();
   await settle(v);
@@ -209,8 +222,8 @@ export async function runBrowserChecks(v: MovementViewer) {
   checks.push({
     name: 'Spread membership, source scale and projected bounds are correct in the real renderer',
     pass:
-      spreadAudit.members === (dialCount ? 216 : 214) + dialCount &&
-      spreadAudit.visible === (dialCount ? 216 : 214) + dialCount &&
+      spreadAudit.members === expected &&
+      spreadAudit.visible === expected &&
       spreadAudit.overlaps.length === 0 &&
       spreadAudit.clipped.length === 0 &&
       spreadAudit.maxScaleError < 1e-9,
@@ -237,7 +250,7 @@ export async function runBrowserChecks(v: MovementViewer) {
     pass:
       !v.travel &&
       v.assemblyError('presentation') === 0 &&
-      reducedSpread.visible === (dialCount ? 216 : 214) + dialCount &&
+      reducedSpread.visible === expected &&
       reducedSpread.overlaps.length === 0,
   });
   v.reduced = preferredMotion;
@@ -278,7 +291,7 @@ export async function runBrowserChecks(v: MovementViewer) {
     name: 'Reset restores all default movement parts and releases section fade state',
     pass:
       [...v.renderParts.values()].filter((p) => p.mesh.visible).length ===
-        (dialCount ? 216 : 214) + dialCount &&
+        expected &&
       [...v.renderParts.values()].every((p) => !p.cutaway),
   });
   checks.push({

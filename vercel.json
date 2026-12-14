@@ -5,6 +5,7 @@
   "buildCommand": "cd explorer && npm run build:vercel && cd .. && rm -rf .vercel/output && mkdir -p .vercel/output && cp -R explorer/.vercel/output/. .vercel/output/",
   "git": {
     "deploymentEnabled": {
+      "codex/explorer-performance": false,
       "codex/twin-barrels": false,
       "codex/explorer-only": false,
       "codex/deep-implementation-review": false,

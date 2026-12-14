@@ -45,13 +45,13 @@ function fixture() {
     renderer: {getSize(out) {return out.set(800, 800);}, render() {draws++;}, info: {render: {triangles: 1, calls: 1}}},
     surfaceOcclusion: {render() {}}, emit() {snapshots++; this.snapshotPending = false;},
   };
-  for (const name of ['scheduleFrame', 'requestRender', 'invalidate', 'tick', 'onVisibility', 'onContextLost'])
+  for (const name of ['scheduleFrame', 'requestRender', 'invalidate', 'cameraChanged', 'tick', 'onVisibility', 'onContextLost'])
     v[name] = actual(name, v, globals);
   const accessors = declaration.members.filter(node => (ts.isGetAccessor(node) || ts.isSetAccessor(node)) && node.name?.getText(source) === 'inspectionFrame');
   const module = {exports: {}};
   vm.runInNewContext(ts.transpileModule(`module.exports = class {${accessors.map(node => node.getText(source)).join('\n')}}`, {compilerOptions: {target: ts.ScriptTarget.ES2022}}).outputText, {module});
   Object.defineProperty(v, 'inspectionFrame', Object.getOwnPropertyDescriptor(module.exports.prototype, 'inspectionFrame'));
-  controls.addEventListener('change', v.invalidate);
+  controls.addEventListener('change', v.cameraChanged);
   function frame() {
     now += 16;
     const pending = [...callbacks.values()]; callbacks.clear();
@@ -317,4 +317,54 @@ test('raw catalog assembly inspection keeps source hand poses and returning rest
   v.state.part = null; render();
   assert.ok(!mesh.matrix.equals(display), 'Returning restores live fitted hands');
   hands.dispose(); geometry.dispose(); material.dispose();
+});
+
+test('camera redraws skip settled poses without swallowing a simultaneous presentation change', () => {
+  const f = fixture();
+  let poses = 0, visibility = 0;
+  f.v.applyPose = () => { poses++; return false; };
+  f.v.retargetVisibility = () => visibility++;
+  f.v.controls._sphericalDelta.theta = .5;
+  f.v.controls.update();
+  f.settle();
+  assert.ok(f.draws() > 5);
+  assert.equal(poses, 0);
+  assert.equal(visibility, 0);
+  f.v.requestRender();
+  f.v.cameraChanged();
+  f.settle();
+  assert.equal(poses, 1);
+  assert.equal(visibility, 1);
+  f.v.controls.dispose();
+});
+
+test('automatic resolution responds early only to sustained slow frames and respects overrides', () => {
+  let ratio = 1.5, resizes = 0;
+  const v = {
+    state: {quality: 'auto'}, qualityChanged: 0,
+    renderer: {getPixelRatio: () => ratio, setPixelRatio(value) {ratio = value;}},
+    resize() {resizes++;},
+    frameIntervals: Array(44).fill(50),
+  };
+  const adjust = actual('adjustQuality', v, {devicePixelRatio: 3});
+  adjust(2300);
+  assert.equal(resizes, 0);
+  v.frameIntervals = [...Array(35).fill(50), ...Array(10).fill(16)];
+  adjust(2800);
+  assert.equal(resizes, 0);
+  v.frameIntervals.push(50, ...Array(35).fill(50));
+  adjust(4800);
+  assert.equal(ratio, 1);
+  adjust(5300);
+  assert.equal(resizes, 1);
+  v.state.quality = 'high';
+  adjust(6000);
+  assert.equal(ratio, 2);
+  v.state.quality = 'auto';
+  v.frameIntervals = [...Array(116).fill(16), ...Array(5).fill(40)];
+  adjust(16000);
+  assert.equal(ratio, 2);
+  v.frameIntervals.push(40);
+  adjust(16500);
+  assert.equal(ratio, 1);
 });

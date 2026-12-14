@@ -148,6 +148,7 @@ function geometry(buffer: ArrayBuffer, spec: MeshData) {
 export class RunningSpring {
   readonly geometry: THREE.BufferGeometry;
   readonly points: Float64Array;
+  private lastDegrees = NaN;
   private readonly residual: Float32Array;
   private readonly weights: Float32Array;
   private readonly inverse = new THREE.Matrix4()
@@ -211,6 +212,9 @@ export class RunningSpring {
     );
   }
   update(degrees: number) {
+    // A held pose can still orbit or separate without another GPU upload.
+    if (degrees === this.lastDegrees) return;
+    this.lastDegrees = degrees;
     const spec = MOVEMENT.spring,
       n = spec.pointCount,
       angles = spec.angles;
@@ -300,13 +304,21 @@ class Mainspring {
     this.geometry = this.source.clone();
     const p = this.source.getAttribute('position');
     this.weights = new Float32Array(2 * p.count);
+    let maxRadiusSq = 0;
     // Keep both terminal bands rigid. See the measured end faces in the study.
     for (let i = 0; i < p.count; i++) {
       const r = Math.hypot(p.getX(i), p.getY(i));
+      maxRadiusSq = Math.max(maxRadiusSq, r * r + p.getZ(i) ** 2);
       const u = THREE.MathUtils.clamp((r - 1.8) / 3.2, 0, 1);
       this.weights[2 * i] = 1 - u * u * (3 - 2 * u);
       this.weights[2 * i + 1] = r ? (-6 * u * (1 - u)) / (3.2 * r) : 0;
     }
+    // Twist only rotates XY around the local origin. Reuse an enclosing
+    // sphere for frustum culling, allowing for Float32 rounding on write.
+    this.geometry.boundingSphere = new THREE.Sphere(
+      new THREE.Vector3(),
+      Math.sqrt(maxRadiusSq) * (1 + 1e-6),
+    );
   }
 
   restore() {
@@ -345,7 +357,7 @@ class Mainspring {
       );
     }
     position.needsUpdate = normal.needsUpdate = true;
-    this.geometry.boundingBox = this.geometry.boundingSphere = null;
+    this.geometry.boundingBox = null;
   }
 }
 

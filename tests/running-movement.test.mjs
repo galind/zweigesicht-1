@@ -149,6 +149,7 @@ test("separation holds the last barrel and train poses relative to presentation 
   const seconds = run.clock.seconds;
   const matrices = new Map([...meshes].map(([id,m]) => [id,m.matrix.clone()]));
   const spring = run.spring.geometry.getAttribute('position').array.slice();
+  const version = run.spring.geometry.getAttribute('position').version;
   const bases = new Map(run['entries'].map(e => [e.id,e.base.clone()]));
   const displacement = new THREE.Matrix4().makeRotationX(.3).setPosition(2,-3,7);
   run.restore();
@@ -164,6 +165,7 @@ test("separation holds the last barrel and train poses relative to presentation 
       diagnostic.elements.forEach((v,i) => close(v,want.elements[i],1e-8));
     }
     assert.deepEqual(run.spring.geometry.getAttribute('position').array,spring);
+    assert.equal(run.spring.geometry.getAttribute('position').version, version);
   }
   run.restore();
   for (const [id,base] of bases) meshes.get(id).matrix.copy(base);
@@ -578,6 +580,7 @@ test("series barrels share release and preserve the rendered strip through separ
       for (let i = 0; i < g.attributes.position.count; i++) {
         const a = point(src.attributes.position, i), b = point(g.attributes.position, i);
         const r = Math.hypot(a.x, a.y);
+        assert.ok(g.boundingSphere.containsPoint(b), "animated vertex stays inside the culling sphere");
         close(r, Math.hypot(b.x, b.y), 1e-6);
         close(a.z, b.z);
         close(point(g.attributes.normal, i).length(), 1, 1e-6);
