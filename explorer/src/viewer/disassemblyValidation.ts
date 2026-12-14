@@ -280,6 +280,7 @@ export async function runDisassemblyTransitionChecks(
     }
     for (const p of v.renderParts.values())
       if (p.mesh.visible) {
+        if (!p.mesh.geometry.boundingBox) p.mesh.geometry.computeBoundingBox();
         const b = p.mesh.geometry.boundingBox!;
         for (let i = 0; i < 8; i++) {
           const ndc = new THREE.Vector3(

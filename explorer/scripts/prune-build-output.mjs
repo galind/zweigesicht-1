@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
 import movement from '../public/models/movement-runtime.json' with { type: 'json' };
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -31,20 +32,32 @@ export async function pruneBuildOutput(output) {
   );
   if (surfaces.overview !== assets.overview)
     throw new Error('Surface/overview mismatch');
-  const required = [
-    'movement-runtime.json',
+  const compress = [
     'assembly-manifest.json',
+    'diamond-c74ee2731a1f.stl',
+    asset(movement.file, /^\/models\/movement-[a-f0-9]{12}\.bin$/),
+  ];
+  const required = [
+    ...compress,
+    'movement-runtime.json',
     'case-lug-recovery.json',
     'asset-paths.json',
-    'diamond-c74ee2731a1f.stl',
     'finish-surfaces.json',
     overview,
     catalog,
     finish,
-    asset(movement.file, /^\/models\/movement-[a-f0-9]{12}\.bin$/),
   ];
   // Incomplete output is an error, never a successful but unpruned release.
   await Promise.all(required.map((name) => fs.access(path.join(models, name))));
+  // The preview server negotiates gzip siblings. A clean checkout lacks
+  // some local precompressed files, so package those from the build copies.
+  const files = await fs.readdir(models);
+  for (const name of compress) {
+    if (files.includes(name + '.gz')) continue;
+    const file = path.join(models, name);
+    const bytes = await fs.readFile(file);
+    await fs.writeFile(file + '.gz', gzipSync(bytes));
+  }
   const keep = new Set(required.flatMap((name) => [name, `${name}.gz`]));
   const removed = [];
   for (const name of await fs.readdir(models)) {

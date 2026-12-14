@@ -55,6 +55,8 @@ The source/runtime regression suite additionally needs the ignored CAD inputs de
 node scripts/cad/review-runtime.mjs
 ```
 
+See the [performance review](EXPLORER_PERFORMANCE.md) for paired startup measurements and frame sampling.
+
 Browser runners use an existing Playwright installation and Chrome. Set `PLAYWRIGHT_MODULE` to its absolute `index.mjs` path and `CHROME_PATH` to the Chrome executable when they are not available through the defaults. No browser dependency is required by the application.
 
 ```sh

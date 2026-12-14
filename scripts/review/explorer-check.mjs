@@ -11,7 +11,7 @@ const suites = process.argv.slice(3);
 if (!suites.length) suites.push('watch', 'dial', 'inventory', 'camera', 'interaction', 'explosion', 'disassembly transitions', 'capture', 'benchmark');
 const labels = {
   watch: 'Run watch checks', dial: 'Run dial checks', inventory: 'Run inventory checks',
-  camera: 'Run camera checks', interaction: 'Run interaction checks', explosion: 'Run explosion checks',
+  ux: 'Run UX checks', camera: 'Run camera checks', interaction: 'Run interaction checks', explosion: 'Run explosion checks',
   'disassembly transitions': 'Run disassembly transitions', disassembly: 'Run disassembly review',
   capture: 'Record flip', benchmark: 'Benchmark 60 seconds',
 };
