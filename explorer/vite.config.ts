@@ -13,13 +13,28 @@ function localCad(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const pathname = (req.url || '').split('?')[0];
+        const threaded = pathname.startsWith('/models/threaded/');
         if (
-          !/^\/models\/(?:overview-[a-f0-9]{12}\.glb|catalog-[a-f0-9]{12}\.glb|diamond-[a-f0-9]{12}\.stl|finish-surfaces-[a-f0-9]{12}\.bin|(?:assembly-manifest|finish-surfaces)\.json)$/.test(
+          threaded &&
+          !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(
+            req.socket.remoteAddress ?? '',
+          )
+        )
+          return next();
+        if (
+          !/^\/models\/(?:threaded\/)?(?:overview-[a-f0-9]{12}\.glb|catalog-[a-f0-9]{12}\.glb|diamond-[a-f0-9]{12}\.stl|finish-surfaces-[a-f0-9]{12}\.bin|(?:assembly-manifest|asset-paths|finish-surfaces)\.json)$/.test(
             pathname,
           )
         )
           return next();
-        const path = resolve('public', '.' + pathname),
+        // Only generated runtime payloads are available, only on the dev
+        // server. The private STEP and audits stay outside the public tree.
+        const path = threaded
+            ? resolve(
+                '../assets/generated/threaded/models',
+                pathname.slice('/models/threaded/'.length),
+              )
+            : resolve('public', '.' + pathname),
           referrer = new URL(req.headers.referer || '/', 'http://localhost'),
           delivery = referrer.searchParams.has('inspect')
             ? referrer.searchParams.get('delivery')

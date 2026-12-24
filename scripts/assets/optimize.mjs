@@ -8,7 +8,9 @@ import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import { NodeIO } from '@gltf-transform/core';
 import { EXTMeshoptCompression } from '@gltf-transform/extensions';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
-const OUT=path.join(ROOT,'assets/generated/optimized'),AUDIT=path.join(ROOT,'artifacts/assets');
+const threaded=process.argv.includes('--threaded');
+const inputDir=path.join(ROOT,threaded?'assets/generated/threaded':'assets/generated');
+const OUT=path.join(inputDir,'optimized'),AUDIT=path.join(ROOT,threaded?'artifacts/thread-study':'artifacts/assets');
 const THREE_DECODER=path.join(ROOT,'explorer/node_modules/three/examples/jsm/libs/meshopt_decoder.module.js');
 const {MeshoptDecoder: ThreeDecoder}=await import(THREE_DECODER);
 await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready,ThreeDecoder.ready]);
@@ -17,12 +19,16 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 function parse(b){if(b.readUInt32LE(0)!==0x46546c67)throw Error('Not GLB');const n=b.readUInt32LE(12);return{json:JSON.parse(b.subarray(20,20+n)),bin:b.subarray(28+n,28+n+b.readUInt32LE(20+n))}}
 function serialize(j,bin){let jb=Buffer.from(JSON.stringify(j));jb=Buffer.concat([jb,Buffer.alloc((4-jb.length%4)%4,32)]);bin=Buffer.concat([bin,Buffer.alloc((4-bin.length%4)%4)]);let h=Buffer.alloc(20);h.write('glTF');h.writeUInt32LE(2,4);h.writeUInt32LE(28+jb.length+bin.length,8);h.writeUInt32LE(jb.length,12);h.write('JSON',16);let bh=Buffer.alloc(8);bh.writeUInt32LE(bin.length);bh.write('BIN\0',4);return Buffer.concat([h,jb,bh,bin])}
 const io=new NodeIO().registerExtensions([EXTMeshoptCompression]).registerDependencies({'meshopt.decoder':MeshoptDecoder});
-const manifest=JSON.parse(await fs.readFile(path.join(ROOT,'assets/generated/assembly-manifest.json'),'utf8'));
+const manifest=JSON.parse(await fs.readFile(path.join(inputDir,'assembly-manifest.json'),'utf8'));
 if(manifest.source.sha256!=='f34148903818c273e20deeb0e70d3dc7782e08a413bc0e420f30d8c209aa4a2b')throw Error('Unreviewed STEP source hash');
+if(threaded){
+ const step=sha(await fs.readFile(path.join(inputDir,'ml01-threaded.step')));
+ if(manifest.derived.sha256!==step||sha(await fs.readFile(path.join(inputDir,'zweigesicht.glb')))!==manifest.summary.glbSha256)throw Error('Stale threaded geometry');
+}
 const reports=process.argv.includes('--catalog-only')?[JSON.parse(await fs.readFile(path.join(AUDIT,'movement-optimization.json'),'utf8'))]:[];
 for(const [label,input,outname,expectedMeshes] of [['movement','zweigesicht-movement.glb','overview.glb',222],['catalog','zweigesicht.glb','catalog.glb',364]]){
  if(process.argv.includes('--catalog-only')&&label==='movement')continue;
- const started=performance.now(),raw=await fs.readFile(path.join(ROOT,'assets/generated',input));const{json:src,bin:sourceBin}=parse(raw);const j=structuredClone(src),blocks=[];let offset=0;
+ const started=performance.now(),raw=await fs.readFile(path.join(inputDir,input));const{json:src,bin:sourceBin}=parse(raw);const j=structuredClone(src),blocks=[];let offset=0;
  for(let vi=0;vi<j.bufferViews.length;vi++){
   const view=j.bufferViews[vi],accs=j.accessors.filter(a=>a.bufferView===vi);
   if(accs.length!==1||view.buffer!==0||view.byteStride||accs[0].byteOffset)throw Error('Exporter view contract changed');
@@ -55,7 +61,7 @@ for(const [label,input,outname,expectedMeshes] of [['movement','zweigesicht-move
  for(const key of ['nodes','meshes','accessors','materials','scenes','scene','asset'])if(JSON.stringify(src[key])!==JSON.stringify(j[key]))throw Error(`Source JSON ${key} modified`);
  const rawGzip=gzipSync(raw,{level:9}),compressedGzip=gzipSync(encoded,{level:9});
  const brotli=brotliCompressSync(encoded,{params:{[constants.BROTLI_PARAM_QUALITY]:11}});
- const report={label,input,output:outname,sourceStepSha256:manifest.source.sha256,inputGlbSha256:sha(raw),outputGlbSha256:sha(encoded),rawBytes:raw.length,rawGzipBytes:rawGzip.length,meshoptBytes:encoded.length,meshoptGzipBytes:compressedGzip.length,meshoptBrotliBytes:brotli.length,reductionPercent:100*(1-encoded.length/raw.length),gzipReductionVersusRawGzipPercent:100*(1-compressedGzip.length/rawGzip.length),nodes:dn.length,renderableStableIds:renderable,uniqueMeshes:decoded.getRoot().listMeshes().length,uniqueTriangles,instanceTriangles,primitiveDrawCallsBeforeCulling:draws,maxWorldMatrixError:worldError,quantizationErrorMm:0,positionAndNormalDecodedBytesExact:true,indexDecodedBytesExact:true,sourceNodeAndExtrasJsonExact:true,sourceMaterialAndSceneJsonExact:true,threeBundledDecoderCompatible:true,independentNodeIoDecodePass:true,seconds:Math.round((performance.now()-started)/10)/100,method:'Meshopt v0, ATTRIBUTES/INDICES, no filters, no quantization, no reordering, no decimation',gpuGeometryReduction:0};
+ const report={label,input,output:outname,sourceStepSha256:manifest.source.sha256,derivedStepSha256:manifest.derived?.sha256,inputGlbSha256:sha(raw),outputGlbSha256:sha(encoded),rawBytes:raw.length,rawGzipBytes:rawGzip.length,meshoptBytes:encoded.length,meshoptGzipBytes:compressedGzip.length,meshoptBrotliBytes:brotli.length,reductionPercent:100*(1-encoded.length/raw.length),gzipReductionVersusRawGzipPercent:100*(1-compressedGzip.length/rawGzip.length),nodes:dn.length,renderableStableIds:renderable,uniqueMeshes:decoded.getRoot().listMeshes().length,uniqueTriangles,instanceTriangles,primitiveDrawCallsBeforeCulling:draws,maxWorldMatrixError:worldError,quantizationErrorMm:0,positionAndNormalDecodedBytesExact:true,indexDecodedBytesExact:true,sourceNodeAndExtrasJsonExact:true,sourceMaterialAndSceneJsonExact:true,threeBundledDecoderCompatible:true,independentNodeIoDecodePass:true,seconds:Math.round((performance.now()-started)/10)/100,method:'Meshopt v0, ATTRIBUTES/INDICES, no filters, no quantization, no reordering, no decimation',gpuGeometryReduction:0};
  reports.push(report);await fs.writeFile(path.join(AUDIT,label+'-optimization.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report,null,2));
  if(process.argv.includes('--movement-only'))break;
 }

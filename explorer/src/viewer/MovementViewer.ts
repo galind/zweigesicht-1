@@ -613,12 +613,17 @@ export class MovementViewer {
     this.status = '';
     this.emit();
     try {
+      const modelRoot =
+        new URLSearchParams(location.search).get('threads') === '1' &&
+        ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+          ? '/models/threaded'
+          : '/models';
       const [manifest, paths] = await Promise.all([
-        fetch('/models/assembly-manifest.json').then((response) => {
+        fetch(`${modelRoot}/assembly-manifest.json`).then((response) => {
           if (!response.ok) throw new Error('Manifest unavailable');
           return response.json() as Promise<Manifest>;
         }),
-        fetch('/models/asset-paths.json')
+        fetch(`${modelRoot}/asset-paths.json`)
           .then((r) =>
             r.ok
               ? (r.json() as Promise<{ overview: string; catalog: string }>)
@@ -630,6 +635,16 @@ export class MovementViewer {
       this.manifest = manifest;
       this.parts = manifest.instances;
       this.sourceSurfaceError = '';
+      if (
+        modelRoot === '/models/threaded' &&
+        (!/^\/models\/threaded\/overview-[a-f0-9]{12}\.glb$/.test(
+          paths?.overview ?? '',
+        ) ||
+          !/^\/models\/threaded\/catalog-[a-f0-9]{12}\.glb$/.test(
+            paths?.catalog ?? '',
+          ))
+      )
+        throw new Error('Threaded movement assets unavailable');
       if (
         paths &&
         typeof paths.overview === 'string' &&
@@ -668,7 +683,7 @@ export class MovementViewer {
         overview,
         new URLSearchParams(location.search).get('sourcefinish') === '0'
           ? undefined
-          : loadSourceSurfaces(this.paths.overview),
+          : loadSourceSurfaces(this.paths.overview, modelRoot),
         loadRecoveredDiamond(this.parts),
         loadMovementBuffer(),
       ]);
@@ -742,7 +757,9 @@ export class MovementViewer {
       try {
         attachSourceSurface(
           node.geometry,
-          this.sourceSurfaces?.get(record.definitionId),
+          this.sourceSurfaces?.get(
+            node.userData.surfaceId ?? record.definitionId,
+          ),
         );
       } catch (error) {
         this.sourceSurfaceError = `${record.definitionId}: ${String(error)}`;

@@ -1,8 +1,21 @@
 # Current project status
 
-Updated 14 December 2026. Setup: [README](README.md). Technical reference:
+Updated 24 December 2026. Setup: [README](README.md). Technical reference:
 [architecture](docs/LOCAL_ARCHITECTURE.md). Current review:
 [repository review and evidence boundaries](docs/REPOSITORY_REVIEW.md).
+
+## Private movement thread study — 24 December 2026
+
+The [local STEP variant and inspection workflow](docs/THREADED_MOVEMENT.md)
+reconstruct the movement threads and check the reopened solids against the
+source. Unresolved screws remain smooth. Review their receivers, the
+pre-existing shoulder overlap, short engagements and assumed thread
+specifications against maker drawings before mechanical use.
+
+The loopback Explorer loads the derivative with `?threads=1`. The default
+assets are unchanged. CAD, captures, measurements and checks remain in
+ignored local folders. Vercel Git deployment is disabled for
+`codex/threaded-movement`. Release gates still apply.
 
 ## Explorer performance review — 14 December 2026
 
