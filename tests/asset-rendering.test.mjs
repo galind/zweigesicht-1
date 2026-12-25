@@ -121,6 +121,25 @@ test('surface annotations reject a buffer that differs from the manifest hash', 
   await assert.rejects(loadSourceSurfaces('overview'), /Source surface buffer integrity mismatch/);
 });
 
+test('surface annotations cannot cross between original and threaded models', async () => {
+  for (const [root, other] of [['/models', '/models/threaded'], ['/models/threaded', '/models']]) {
+    const { loadSourceSurfaces } = sourceModule('viewer/SourceSurfaces.ts', {
+      '../experience/loading': loading,
+    }, {
+      fetch: async (url) => {
+        assert.equal(url, root + '/finish-surfaces.json');
+        return {
+          ok: true,
+          json: async () => ({
+            schemaVersion: 1, overview: 'overview', file: other + '/finish-surfaces-abcdef.bin',
+          }),
+        };
+      },
+    });
+    await assert.rejects(loadSourceSurfaces('overview', root), /do not match this geometry/);
+  }
+});
+
 test('diamond recovery rejects changed bytes before handing them to the STL parser', async () => {
   const { loadRecoveredDiamond, DIAMOND_ID } = sourceModule('viewer/RecoveredDiamond.ts', {
     '../experience/loading': { ...loading, assetRequestUrl: (path) => path },

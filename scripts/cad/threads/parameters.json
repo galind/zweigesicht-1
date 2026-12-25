@@ -1,0 +1,21 @@
+{
+  "units": "mm",
+  "source": "ml01-zweigesicht.stp local cylinders, chamfers and axial limits. Diameters and seated intervals measured per occurrence, high confidence. No pitch callout identified.",
+  "pitchBasis": "Low confidence reconstruction. Roughly one quarter nominal diameter for a truncated V fitting observed bore stock. The s80x140 appearance render is a visual clue only.",
+  "pitchByDiameter": {"0.4": 0.10, "0.5": 0.12, "0.6": 0.15, "0.7": 0.17, "0.8": 0.19},
+  "profileBasis": "Assumed for illustration. Single-start right hand, truncated symmetrical V. Cut depth = measured radial stock + root clearance. Groove flats expressed as fractions of pitch. No manufacturing or direction specification.",
+  "hand": "right",
+  "starts": 1,
+  "includedAngleDeg": 60,
+  "radialClearanceP": 0.035,
+  "externalRootFlatP": 0.19,
+  "internalRootFlatP": 0.20,
+  "phaseTurns": 0.173,
+  "pivotBoreBasis": "Joint 11 only. Infer the minor diameter from all other receivers of the same screw. Preserve the pivot and drill apex. The 45 degree entry is illustrative.",
+  "pivotEntryExtraRadiusP": 0.125,
+  "engagementBasis": "Measure overlap of coaxial source cylinders. Actual bearing length and preload unknown. Short under-head runout and tool travel past open ends are illustrative.",
+  "radialBasis": "Assumed secondary conical lead on dial screws only. Avoid the transverse hole drill lips at -1.0, preserve the original terminal point.",
+  "radialStop": -0.955,
+  "radialCone": [[-1.10, 0.110], [-0.82, 0.375]],
+  "runoutP": 0.55
+}

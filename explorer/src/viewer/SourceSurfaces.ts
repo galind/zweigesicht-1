@@ -6,8 +6,9 @@ export type SourceSurfaces = Map<string, Float32Array>;
 /** Separate, reversible shading annotations. No source attribute is replaced. */
 export async function loadSourceSurfaces(
   overview: string,
+  modelRoot: '/models' | '/models/threaded' = '/models',
 ): Promise<SourceSurfaces> {
-  const response = await fetch('/models/finish-surfaces.json');
+  const response = await fetch(`${modelRoot}/finish-surfaces.json`);
   if (!response.ok) throw new Error('Source surface annotations unavailable');
   const manifest = (await response.json()) as {
     schemaVersion: number;
@@ -19,7 +20,11 @@ export async function loadSourceSurfaces(
   if (
     manifest.schemaVersion !== 1 ||
     manifest.overview !== overview ||
-    !/^\/models\/finish-surfaces-[a-f0-9]+\.bin$/.test(manifest.file)
+    typeof manifest.file !== 'string' ||
+    !manifest.file.startsWith(modelRoot + '/') ||
+    !/^finish-surfaces-[a-f0-9]+\.bin$/.test(
+      manifest.file.slice(modelRoot.length + 1),
+    )
   )
     throw new Error('Source surface annotations do not match this geometry');
   const data = await fetch(assetRequestUrl(manifest.file));

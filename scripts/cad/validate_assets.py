@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Independent binary/accessor/placement audit of exported full and movement GLBs."""
-import json,struct,hashlib
+import json,struct,hashlib,sys
 from pathlib import Path
 import numpy as np
 ROOT=Path(__file__).resolve().parents[2]
-manifest=json.loads((ROOT/'assets/generated/assembly-manifest.json').read_text());byid={i['id']:i for i in manifest['instances']}
+threaded='--threaded' in sys.argv
+folder=ROOT/('assets/generated/threaded' if threaded else 'assets/generated')
+audit=ROOT/('artifacts/thread-study' if threaded else 'artifacts/cad')
+manifest=json.loads((folder/'assembly-manifest.json').read_text());byid={i['id']:i for i in manifest['instances']}
 results=[]
 for filename in ['zweigesicht.glb','zweigesicht-movement.glb']:
-    path=ROOT/'assets/generated'/filename;raw=path.read_bytes();magic,version,length=struct.unpack_from('<4sII',raw)
+    path=folder/filename;raw=path.read_bytes();magic,version,length=struct.unpack_from('<4sII',raw)
     assert magic==b'glTF' and version==2 and length==len(raw)
     jlen,jtype=struct.unpack_from('<I4s',raw,12);assert jtype==b'JSON'
     doc=json.loads(raw[20:20+jlen]);blen,btype=struct.unpack_from('<I4s',raw,20+jlen);assert btype==b'BIN\0';binary=raw[28+jlen:];assert blen==len(binary)
@@ -38,4 +41,4 @@ for filename in ['zweigesicht.glb','zweigesicht-movement.glb']:
     if filename=='zweigesicht.glb':assert set(leafids)=={i['id'] for i in manifest['instances'] if not i['isAssembly'] and i.get('triangles',0)>0}
     result={'file':filename,'sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw),'nodes':len(doc['nodes']),'meshes':len(doc['meshes']),'leafInstances':len(leafids),'instancedTriangles':triangles,'maximumWorldTransformError':max_transform,'maximumWorldBoundsFloat32ErrorMm':max_bounds,'maximumNonzeroNormalLengthError':max_normal,'boundsWorldMm':[np.min(worldbounds,axis=0).tolist(),np.max(worldbounds,axis=0).tolist()],'status':'pass'}
     results.append(result)
-(ROOT/'artifacts/cad/asset-validation.json').write_text(json.dumps(results,indent=2)+'\n');print(json.dumps(results,indent=2))
+(audit/'asset-validation.json').write_text(json.dumps(results,indent=2)+'\n');print(json.dumps(results,indent=2))
