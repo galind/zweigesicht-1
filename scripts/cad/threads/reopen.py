@@ -12,7 +12,20 @@ from OCP.GeomAbs import GeomAbs_Torus, GeomAbs_SurfaceOfRevolution
 from assembly import STEP
 from cut import groups, read_brep
 from geometry import items, solid, volume
-from source import AUDIT, HASH, INSTANCES, ROOT, SRC, label_entry, number, sha, traversal, write
+from source import (
+    AUDIT,
+    HASH,
+    INSTANCES,
+    NEIGHBORS,
+    ROOT,
+    SRC,
+    label_entry,
+    number,
+    sha,
+    short,
+    traversal,
+    write,
+)
 
 
 def reopen():
@@ -42,6 +55,12 @@ def reopen():
             maxPoseError=error,
             body=key,
         )
+        if i.startswith("p_0_1_1_1__0_1_1_1_4__") and short(i) in (*NEIGHBORS, "67"):
+            neighbor = solid(tool.GetShape_s(ref))
+            saved = path / f"occ-{short(i)}.brep"
+            assert BRepTools.Write_s(neighbor, str(saved))
+            if short(i) in ("55.1", "55.2", "67"):
+                assert not key and sha(saved) == sha(AUDIT / f"{number(i)}.brep")
         if label in seen:
             assert seen[label] == (number(i), key)
             continue

@@ -63,24 +63,40 @@ def lines(shape, box):
 
 
 def figure(j, before, after, out):
+    setting = j["key"] == "67"
+    if setting:
+        box = (-0.84, 0.84, j["tip"] - 0.18, 0.18)
+        titles = ("42  ·  Matching seat", "67  ·  No seat")
+        labels = ("Same screw design", "Bridge or plate", "Seat or lever")
+        title = "ML-01   /   Screw 67   •   Original geometry compared in each screw frame"
+    else:
+        low = min(j["tip"], j["bore"][0]) - 0.025
+        high = max(j["bore"][1] + 0.3, min(j["shank"][1], j["bore"][1] + 0.55))
+        third = "Passage"
+        if j["key"] == "33":
+            high = -0.96
+        elif j["key"] == "73":
+            high = -0.27
+        elif j["key"] == "11":
+            low, high = j["restoredBore"]["apex"] - 0.05, 0.30
+            third = "Pinion"
+        box = (-0.72, 0.72, low, high)
+        titles = ("Source", "Reopened STEP")
+        labels = ("Screw", "Tapped part", third)
+        title = f"ML-01   /   Joint {j['key']}     •     Longitudinal section     •     Reconstructed pitch {j['pitch']:.3f} mm"
+    draw(box, before, after, titles, labels, title, out)
+
+
+def draw(box, before, after, titles, labels, heading, out):
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.collections import LineCollection
 
-    low = min(j["tip"], j["bore"][0]) - 0.025
-    high = max(j["bore"][1] + 0.3, min(j["shank"][1], j["bore"][1] + 0.55))
-    if j["key"] == "33":
-        high = -0.96
-    elif j["key"] == "73":
-        high = -0.27
-    box = (-0.72, 0.72, low, high)
     fig, axes = plt.subplots(1, 2, figsize=(11, 7.5), layout="constrained")
-    for ax, bodies, title in zip(axes, (before, after), ("Source", "Reopened STEP")):
-        for shape, name, color in zip(
-            bodies, ("Screw", "Tapped part", "Passage"), ("#164167", "#c56619", "#47867a")
-        ):
+    for ax, bodies, title in zip(axes, (before, after), titles):
+        for shape, name, color in zip(bodies, labels, ("#164167", "#c56619", "#47867a")):
             edges = list(lines(shape, box))
             ax.add_collection(LineCollection(edges, colors=color, linewidths=1.1, label=name))
         ax.set(
@@ -94,9 +110,7 @@ def figure(j, before, after, out):
         ax.axvline(0, color="#a1a1a1", linewidth=0.6, linestyle="--")
         ax.grid(alpha=0.12)
         ax.spines[["top", "right"]].set_visible(False)
-    fig.suptitle(
-        f"ML-01   /   Joint {j['key']}     •     Longitudinal section     •     Reconstructed pitch {j['pitch']:.3f} mm"
-    )
+    fig.suptitle(heading)
     handles, labels = axes[1].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside lower center", ncols=len(after), frameon=False)
     fig.savefig(out, dpi=190)

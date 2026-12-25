@@ -1,16 +1,22 @@
 # Current project status
 
-Updated 24 December 2026. Setup: [README](README.md). Technical reference:
+Updated 25 December 2026. Setup: [README](README.md). Technical reference:
 [architecture](docs/LOCAL_ARCHITECTURE.md). Current review:
 [repository review and evidence boundaries](docs/REPOSITORY_REVIEW.md).
 
-## Private movement thread study — 24 December 2026
+## Private movement thread study — 25 December 2026
 
 The [local STEP variant and inspection workflow](docs/THREADED_MOVEMENT.md)
-reconstruct the movement threads and check the reopened solids against the
-source. Unresolved screws remain smooth. Review their receivers, the
-pre-existing shoulder overlap, short engagements and assumed thread
-specifications against maker drawings before mechanical use.
+now cover 48 of 49 movement screws. Screw 11 uses the same thread as its
+three counterparts. The rebuilt blind bore preserves the pinion pivot and
+drill point. The reopened assembly passed the placement, modified solid
+and sampled withdrawal checks.
+
+Screw 67 remains smooth. Its shank intersects a solid post and the model
+shows no support for its head. Identify the intended seat from an assembly
+drawing before changing this joint. Review the existing shoulder overlap
+at 81, short engagements and assumed thread specifications against maker
+drawings before mechanical use.
 
 The loopback Explorer loads the derivative with `?threads=1`. The default
 assets are unchanged. CAD, captures, measurements and checks remain in

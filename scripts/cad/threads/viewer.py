@@ -18,7 +18,7 @@ from source import AUDIT, OUT, ROOT, HASH, SRC, BASE, MANIFEST, sha, write, worl
 from export_assembly import Glb, tessellate
 from extract_movement import extract
 
-VARIANT_IDS = {"9": 1009, "123": 1123, "192b": 1192}
+VARIANT_IDS = {"9": 1009, "192b": 1192}
 MODEL = OUT / "models"
 ORIGINAL = ROOT / "assets/generated"
 FINISH = json.loads((BASE / "finish-surfaces.json").read_text())

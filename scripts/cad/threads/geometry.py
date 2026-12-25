@@ -136,7 +136,7 @@ def cutter(j, internal):
         a, z = j["bore"]
         # Back off before the two conical drill points. The radial dial
         # retainers break through into transverse openings instead.
-        blind = j["receiver"] in (87, 160)
+        blind = j["receiver"] in (87, 160) or "restoredBore" in j
         start = a + 0.51 * p if blind else a - 1.3 * p
         tool = sweep(
             start,

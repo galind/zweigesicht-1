@@ -8,6 +8,9 @@ from pathlib import Path
 import traceback
 
 from OCP.BRep import BRep_Builder
+from OCP.BRepAlgoAPI import BRepAlgoAPI_Fuse
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder, BRepPrimAPI_MakeCone
+from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
 from OCP.BRepTools import BRepTools
 from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
 from OCP.TopTools import TopTools_ListOfShape
@@ -45,6 +48,56 @@ def groups(joints):
     return tasks
 
 
+def restore_stock(body, sources, j, changed):
+    """Rebuild the inner wall in the plate itself, retaining the original drill tip.
+
+    The small overlaps are entirely buried in retained stock or removed by
+    the entry cone. Carry source face identities across both Booleans.
+    """
+    spec = j["restoredBore"]
+    inner = j["minor"] / 2
+    outer = spec["sourceDiameter"] / 2
+    lower, entry = j["bore"]
+    top = spec["sourceInterval"][1]
+    margin = (spec["lipRadius"] - outer) / 4
+    assert 0 < margin < (lower - spec["apex"]) / 4
+
+    def axis(z):
+        return gp_Ax2(gp_Pnt(0, 0, z), gp_Dir(0, 0, 1))
+
+    bottom = lower - 2 * margin
+    blank = BRepPrimAPI_MakeCylinder(axis(bottom), outer + margin, top - margin - bottom)
+    core = BRepPrimAPI_MakeCylinder(axis(bottom - margin), inner, top - bottom + margin)
+    ring = solid(BRepAlgoAPI_Cut(blank.Solid(), core.Solid()).Shape())
+    mouth = BRepPrimAPI_MakeCone(
+        axis(entry - margin), inner - margin, spec["lipRadius"] + margin, top - entry + 2 * margin
+    ).Solid()
+    for operation, tool in [(BRepAlgoAPI_Fuse, ring), (BRepAlgoAPI_Cut, mouth)]:
+        tool = place(tool, j["toHost"])
+        op = operation()
+        args, tools = TopTools_ListOfShape(), TopTools_ListOfShape()
+        args.Append(body)
+        tools.Append(tool)
+        op.SetArguments(args)
+        op.SetTools(tools)
+        op.SetNonDestructive(True)
+        op.Build()
+        assert op.IsDone()
+        body = solid(op.Shape())
+        provenance = {}
+        sources.extend((face, j["boreFace"], "pivot stock") for face in items(tool))
+        for face, old, owner in sources:
+            modified = list(op.Modified(face))
+            if not owner and (modified or op.IsDeleted(face)):
+                changed.add(old)
+            for f in modified or [face]:
+                provenance[hash(f)] = (old, owner)
+        sources = [(f, *provenance[hash(f)]) for f in items(body)]
+    assert spec["pivotFace"] not in changed
+    assert j["boreFace"] in changed and spec["drillFace"] in changed
+    return body, sources
+
+
 def cut(key, joints, folder):
     part = int(key.rstrip("b"))
     internal = part == joints[0]["receiver"]
@@ -63,8 +116,14 @@ def cut(key, joints, folder):
         if old["token"] == token and sha(base.with_suffix(".step")) == old["stepHash"]:
             return key, "cached"
     args, tools = TopTools_ListOfShape(), TopTools_ListOfShape()
-    args.Append(src)
     sources = [(face, i, "") for i, face in enumerate(items(src), 1)]
+    changed = set()
+    stock = src
+    if internal:
+        for j in joints:
+            if "restoredBore" in j:
+                stock, sources = restore_stock(stock, sources, j, changed)
+    args.Append(stock)
     for j in joints:
         tool = cutter(j, internal)
         if internal:
@@ -73,14 +132,13 @@ def cut(key, joints, folder):
         parent = j["boreFace" if internal else "face"]
         sources.extend((face, parent, j["key"]) for face in items(tool))
     if part == 201:
-        from geometry import P, gp_Pnt, gp_Ax2, gp_Dir, BRepPrimAPI_MakeCone
-        from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
+        from geometry import P
 
         (a, r1), (b, r2) = P["radialCone"]
         axis = gp_Ax2(gp_Pnt(0, 0, a), gp_Dir(0, 0, 1))
         envelope = BRepPrimAPI_MakeCone(axis, r1, r2, b - a).Solid()
-        stock = BRepPrimAPI_MakeCylinder(axis, 0.45, b - a).Solid()
-        relief = solid(BRepAlgoAPI_Cut(stock, envelope).Shape())
+        cylinder = BRepPrimAPI_MakeCylinder(axis, 0.45, b - a).Solid()
+        relief = solid(BRepAlgoAPI_Cut(cylinder, envelope).Shape())
         tools.Append(relief)
         sources.extend((face, 3, "radial lead") for face in items(relief))
     op = BRepAlgoAPI_Cut()
@@ -93,18 +151,18 @@ def cut(key, joints, folder):
     faces = list(items(result))
     assert len(faces) == len(list(items(op.Shape())))
     origin = {}
-    changed = []
     for face, old, thread in sources:
         modified = list(op.Modified(face))
         if not thread and (modified or op.IsDeleted(face)):
-            changed.append(old)
+            changed.add(old)
         for f in modified or [face]:
             origin[hash(f)] = [old, thread]
     mapping = [origin[hash(f)] for f in faces]
     new_faces = {j["key"]: sum(t == j["key"] for _, t in mapping) for j in joints}
     assert min(new_faces.values()) >= 3, new_faces
     removed = volume(src) - volume(result)
-    assert removed > 0.001 * len(joints), removed
+    restored = volume(stock) - volume(src) if stock is not src else 0
+    assert restored >= 0 and removed + restored > 0.001 * len(joints), removed
     solidfile = base.with_suffix(".step")
     writer = STEPControl_Writer()
     assert "RetDone" in str(writer.Transfer(result, STEPControl_AsIs))
@@ -118,7 +176,8 @@ def cut(key, joints, folder):
             sourceFaces=len(list(items(src))),
             mapping=mapping,
             removed=removed,
-            changed=changed,
+            changed=sorted(changed),
+            restoredMm3=restored,
             newFaces=new_faces,
         ),
     )

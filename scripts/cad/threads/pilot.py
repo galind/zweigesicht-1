@@ -11,10 +11,11 @@ from verify import common, withdraw
 
 
 def pilot():
-    path = AUDIT / "pilots"
-    path.mkdir(exist_ok=True)
     js = json.loads((AUDIT / "joints.json").read_text())
-    for key in ("73", "33"):
+    for key in ("73", "33", "11"):
+        # 73 and 11 make different cuts in the same mainplate definition.
+        path = AUDIT / "pilots" / key
+        path.mkdir(parents=True, exist_ok=True)
         j = next(row for row in js if row["key"] == key)
         tasks = groups([j])
         pair, originals = [], []

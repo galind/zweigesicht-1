@@ -7,11 +7,11 @@ unchanged. All output paths below are local and ignored by Git.
 ## Inspect the assembly
 
 Open `assets/generated/threaded/ml01-threaded.step` at millimetre scale. The local
-review page gives section planes for the winding bridge and the stepped
-setting-lever screw. Compare with the original assembly at
+review page gives section planes for the motion works pivot, winding bridge
+and stepped setting-lever screw. Compare with the original assembly at
 `assets/source-originals/ml01-zweigesicht.stp`.
 
-Open `assets/generated/threaded/review.html` locally for eight paired sections,
+Open `assets/generated/threaded/review.html` locally for ten paired sections,
 matched Explorer captures and the joint table. The images use relative paths.
 The same folder contains `joints.csv` and `verification.json` with occurrence
 identities, measured intervals, face provenance, pitch samples, Boolean checks,
@@ -54,10 +54,22 @@ require cutting to the seat plane. Blind taps stop before drill points.
 Radial dial retainers have a secondary conical lead to clear the crossing
 holes. These assumptions require mechanical review before fabrication.
 
+Screw 11 sits in a blind bore as wide as the smooth shank. The other three
+uses of definition 123 agree on a smaller bore diameter. The reconstruction
+uses that diameter to restore the inner wall of the mainplate post, cuts a
+45° entry and taps the bore. It keeps the original drill point and the smooth
+outer pivot. All four occurrences now share one threaded screw definition.
+
+Screw 67 intersects a solid post. The two other movement uses of this screw
+design, 42 and 46, have matching countersinks. A temporary clearance cut
+leaves the head of 67 unsupported at its original placement. Neither setting
+spring alternative provides a seat. The exported assembly preserves the
+original screw and post pending evidence of the intended mounting.
+
 The AP214 assembly retains source placements and occurrence relationships.
 Only replacement shells and their dependencies come from the solid writer.
-Splitting definitions 9 and 123 keeps the unresolved and non-movement copies
-smooth. Screw 50 uses a separate phase of definition 192 for the second
+Splitting definition 9 keeps screw 67 and the dial copies smooth.
+Screw 50 uses a separate phase of definition 192 for the second
 instance of the shared tapped barrel arbor. The viewer keeps the original
 occurrence and definition IDs and uses separate finish keys for variants.
 Boolean history maps new faces to the source shank or bore for STEP colors
@@ -68,13 +80,15 @@ and reviewed Explorer surface roles.
 - Compare plain STEP and XCAF imports, occurrence transforms, solid validity,
   topology and remapped face styles against the original. Keep existing
   [source exceptions](CAD_NOTES.md) and display recoveries.
-- Check the bridge passage and the free shoulder on the two pilots. Measure
+- Check the bridge passage and the free shoulder on the first two pilots. Measure
   pitch and engagement from intersections with the reopened solids. Compare
   the seated and sampled helical withdrawal poses using solid intersections.
   These samples do not certify bearing capacity or continuous clearance.
-- Leave unresolved fasteners unchanged. Compare the known shoulder overlap
-  against an isolated source control. Keep the measurements, section views
-  and per-occurrence results local.
+- At 11, check seating contact, remaining wall, drill point and clearances
+  to the wheel and pinion. At 67, compare the head with both known seats
+  and measure the gap to surrounding components. Check the original
+  interference at 67 and compare the shoulder overlap at 81 against an
+  isolated source control. Keep measurements and section views local.
 - Remesh only the changed definitions. The opt-in model increases the
   triangle count and transfer size. The headless check compares load costs
   and inspects both sides, separation, selection, the full catalog and
@@ -96,7 +110,7 @@ node scripts/cad/threads/browser.mjs
 ```
 
 The driver checks the original hash and independently finds coaxial cylinders
-across the source tree. It runs the 73 and 33 pilots before the full cuts,
+across the source tree. It runs pilots for 73, 33 and 11 before the full cuts,
 then exports, reopens, verifies and meshes the assembly. It uses the project
 GLB validator, Meshopt and Three.js loader checks with `--threaded`. Work files
 live in `artifacts/thread-study/`. Per-body caches include code and parameters.

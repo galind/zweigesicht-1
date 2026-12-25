@@ -26,6 +26,7 @@ BASE = ROOT / "explorer/public/models"
 AUDIT = ROOT / "artifacts/thread-study"
 OUT = ROOT / "assets/generated/threaded"
 HASH = "f34148903818c273e20deeb0e70d3dc7782e08a413bc0e420f30d8c209aa4a2b"
+NEIGHBORS = ("55.1", "55.2", "30.1", "31", "47", "53", "66", "69.3", "58.1")
 MANIFEST = json.loads((BASE / "assembly-manifest.json").read_text())
 INSTANCES = {i["id"]: i for i in MANIFEST["instances"]}
 
@@ -203,7 +204,54 @@ def candidates(tool, found):
     rot = np.linalg.inv(j1["toHost"]) @ j2["toHost"]
     assert np.allclose(rot[:, 2:], np.eye(4)[:, 2:], atol=1e-8)
     j2["phase"] += np.arctan2(rot[1, 0], rot[0, 0]) / (2 * np.pi)
+    restore_pivot_bore(screws.values())
     return list(screws.values())
+
+
+def restore_pivot_bore(joints):
+    """Only 11 has both a concentric blind drill and a retained pinion."""
+    j = next(row for row in joints if row["key"] == "11")
+    peers = [r for r in joints if r["design"] == j["design"] and r is not j]
+    assert "skip" in j and len(peers) == 3
+    (minor,) = {peer["minor"] for peer in peers}
+    pitch = P["pitchByDiameter"][str(j["diameter"])]
+    plate = {r["face"]: r for r in j["alignedFeatures"] if number(r["id"]) == 195}
+    pivot, cone, cylinder = plate[1], plate[547], plate[548]
+    assert cylinder["inside"] and cylinder["cylinder"]
+    assert np.allclose(cylinder["diameter"], j["diameter"])
+    assert cone["inside"] and not cone["cylinder"]
+    assert np.allclose(cone["diameter"], [0, j["diameter"]])
+    assert not pivot["inside"] and pivot["cylinder"]
+    assert abs(pivot["interval"][1] - j["shank"][1]) < 1e-8
+    host = cylinder["id"]
+    apex, end = cone["interval"]
+    assert np.isclose(end, cylinder["interval"][0])
+    # Intersect the smaller cylinder with the original conical drill point.
+    bottom = apex + (end - apex) * minor / j["diameter"]
+    lip = j["diameter"] / 2 + pitch * P["pivotEntryExtraRadiusP"]
+    entry = cylinder["interval"][1] - (lip - minor / 2)
+    assert j["tip"] > bottom + 2 * pitch and pivot["diameter"][0] > 2 * lip
+    j.pop("skip")
+    j.update(
+        host=host,
+        receiver=number(host),
+        boreFace=cylinder["face"],
+        minor=minor,
+        bore=[bottom, entry],
+        pitch=pitch,
+        phase=P["phaseTurns"],
+        engagement=min(entry, j["shank"][1]) - max(bottom, j["shank"][0]),
+        toHost=(np.linalg.inv(world(host)) @ world(j["screw"])).tolist(),
+        restoredBore=dict(
+            sourceInterval=cylinder["interval"],
+            sourceDiameter=j["diameter"],
+            apex=apex,
+            lipRadius=lip,
+            peers=[r["key"] for r in peers],
+            pivotFace=pivot["face"],
+            drillFace=cone["face"],
+        ),
+    )
 
 
 def inspect():
@@ -213,7 +261,9 @@ def inspect():
     joints = candidates(tool, found)
     write(AUDIT / "joints.json", joints)
     for i, (ref, _, _) in found.items():
-        if any(i in (j["screw"], j.get("host")) for j in joints):
+        if any(i in (j["screw"], j.get("host")) for j in joints) or (
+            i.startswith("p_0_1_1_1__0_1_1_1_4__") and short(i) in NEIGHBORS
+        ):
             shape = solid(tool.GetShape_s(ref))
             assert BRepTools.Write_s(shape, str(AUDIT / f"{number(i)}.brep"))
     print("Rechecked", len(joints), "screws and", sum("host" in j for j in joints), "receivers")

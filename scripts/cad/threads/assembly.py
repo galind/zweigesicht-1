@@ -44,9 +44,9 @@ def closure(data, roots):
     return seen
 
 
-# Original NAUOs requiring their own product. Keep the two unresolved screws,
-# dial occurrences and the common barrel arbor unchanged in the assembly tree.
-VARIANTS = {"9": [3370, 3374], "123": [3321, 3425, 3426], "192b": [3378]}
+# Keep screw 67 and the dial occurrences smooth. All occurrences of d123
+# now share a single threaded definition, including the motion works pivot.
+VARIANTS = {"9": [3370, 3374], "192b": [3378]}
 
 
 def assemble(joints, folder=AUDIT / "bodies"):
@@ -144,6 +144,7 @@ def assemble(joints, folder=AUDIT / "bodies"):
             newFaces=meta["newFaces"],
             changed=meta["changed"],
             removedMm3=meta["removed"],
+            restoredMm3=meta["restoredMm3"],
         )
     presentation = refs(orig[809652])
     styles = [i for i in presentation[:-1] if i not in old_styles] + add_styles

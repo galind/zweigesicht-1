@@ -16,7 +16,7 @@ def review():
     assert len([r for r in runs["runs"] if r.get("inspection")]) == 2
     records = results["records"]
     pairs = [r for r in records if r["status"] == "threaded"]
-    assert len(pairs) == 47 and len(records) == 49
+    assert len(pairs) == 48 and len(records) == 49
     assert all(max(r["withdrawalCommonMm3"]) == 0 for r in pairs)
     assert [r["joint"] for r in pairs if r["seatedCommonMm3"]] == ["81"]
     by_joint = {r["joint"]: r for r in pairs}
@@ -29,14 +29,27 @@ def review():
     x73, y73, _ = by_joint["73"]["originXYZ"]
     x33, y33, _ = by_joint["33"]["originXYZ"]
     lower, upper = results["controls"]["derivedShoulder"]["bounds"]
-    sections = ["73", "33", "43", "54.11", "59.7", "50", "68", "81"]
+    sections = ["11", "67", "73", "33", "43", "54.11", "59.7", "50", "68", "81"]
+    pivot, post = results["fits"]["11"], results["fits"]["67"]
+    j = by_joint["11"]
+    x11, y11, _ = j["originXYZ"]
+    ref_gap = max(r["gapMm"] for r in post["seatControls"].values())
+    nearest = min(r["headConeGapMm"] for r in post["neighbors"].values())
 
     def picture(src, title):
         assert (OUT / src).is_file()
         return f'<a href="{src}"><img src="{src}" alt="{title}" loading="lazy"></a>'
 
     def section(k):
-        return picture(f"sections/joint-{k}.png", f"Section through joint {k}")
+        measured = f"sections/joint-{k}.png"
+        # Optional local illustrations apply only to the STEP they were drawn from.
+        annotated = f"sections/{results['step'][:16]}/joint-{k}.png"
+        if (OUT / annotated).is_file():
+            return (
+                picture(annotated, f"Annotated section through joint {k}")
+                + f'<p><a href="{measured}">View section with millimetre axes</a></p>'
+            )
+        return picture(measured, f"Section through joint {k}")
 
     def captures(name, caption):
         return "".join(
@@ -49,7 +62,7 @@ def review():
     for r in records:
         k = r["joint"]
         link = f'<a href="sections/joint-{k}.png">{k}</a>' if k in sections else k
-        flag = ' class="flag"' if k in ("81", "11", "67") else ""
+        flag = ' class="flag"' if k in ("81", "67") else ""
         dims = "".join(
             f"<td>{r[v]:.4f}</td>" if v in r else "<td>—</td>"
             for v in ("nominalMm", "minorMm", "pitchMm", "sampledMidDepthSpanMm", "sampledTurns")
@@ -80,6 +93,27 @@ code{{overflow-wrap:anywhere}}
 were closed and valid after STEP import. The assembly retained all {placements} occurrence placements.</p>
 <nav><a href="{STEP.name}">Threaded STEP</a><a href="joints.csv">Joint data</a>
 <a href="verification.json">Verification data</a><a href="#joints">All {len(records)} screws</a></nav>
+<h2>11 · Reconstructed motion works pivot</h2>
+<p>Section the STEP parallel to XZ at Y = {y11:.6f} mm, near X = {x11:.6f} mm.
+The three other uses of the same screw support a Ø{pivot["minorDiameterMm"]:.3f} mm minor
+diameter. The rebuilt inner wall preserves the original drill point and the smooth
+Ø{pivot["pivotOuterDiameterMm"]:.3f} mm pivot. The pinion retains {pivot["radialClearanceMm"]:.3f} mm radial clearance.</p>
+<p>The reopened screw and bore both measure {j["measuredMalePitchMm"]:.3f} mm median pitch.
+The sampled engaged span is {j["sampledMidDepthSpanMm"]:.3f} mm ({j["sampledTurns"]:.2f} turns).
+The nominal wall is {pivot["rootWallMm"]:.4f} mm at the groove root and {pivot["lipWallMm"]:.3f} mm at the entry.
+The flat screw head contacts the full {pivot["seatedContactAreaMm2"]:.4f} mm² ring around the entry.</p>
+{section("11")}
+<div class="grid">{captures("screw-11", "Motion works screw")}{captures("bore-11", "Pivot bore")}</div>
+<h2>67 · Unresolved setting mechanism screw</h2>
+<p>Matching screws 42 and 46 sit within {ref_gap:.4f} mm of matching {post["includedAngleDeg"]:.0f}°
+countersinks. Screw 67 has no such seat. A temporary clearance cut removed the shank interference
+but left the cone {post["trialHeadToPlateGapMm"]:.4f} mm away from the plate. The nearest
+of the six surrounding components remains {nearest:.4f} mm from that cone, including checks
+of both setting spring alternatives.</p>
+<p>The delivered model preserves the original solid post and the original
+{post["sourceAndDerivedCommonMm3"]:.6f} mm³ intersection. A drawing or assembled view
+showing the intended head support is needed to justify a repair.</p>
+{section("67")}
 <h2>Winding bridge and setting lever</h2>
 <p>Open a section for a closer view. In the STEP, cut parallel to XZ at Y = {y73:.3f} mm
 through screw 73, near X = {x73:.3f} mm. Screw 33 is at X = {x33:.3f} mm, Y = {y33:.3f} mm.
@@ -90,16 +124,16 @@ The green profiles show the smooth bridge passage and the mainplate shoulder bea
 <h2>Other sections</h2>
 <p>43 shows the {by_joint["43"]["shankLengthToTipMm"]:.2f} mm shank. 54.11 and 59.7 are radial fasteners. 50 uses a separate
 thread phase for the shared arbor. 68 has short engagement. 81 retains a shoulder overlap.</p>
-<div class="grid">{"".join(section(k) for k in sections[2:])}</div>
+<div class="grid">{"".join(section(k) for k in sections[4:])}</div>
 <h2 id="joints">Seated and withdrawal checks</h2>
 <p>The reconstructed threads are single-start, right-hand, truncated 60° V profiles.
 Pitches and clearances are illustrative. No maker thread specification was found.
 Span measures axial overlap of sampled flank trains at mid-depth. Turns equal span divided by pitch.
 All {withdrawals} sampled withdrawals cleared their mating parts. These samples do not establish continuous
 clearance, load capacity or manufacturing fit.</p>
-<p>The highlighted rows need review. 11 and 67 retain their original geometry.
+<p>The highlighted rows need review. 67 retains its original geometry.
 81 retains {upper[2] - lower[2]:.3f} mm of overlap at the shoulder outside the thread. Volume is the seated
-solid intersection with the receiver or, for 11 and 67, the mainplate.</p>
+solid intersection with the receiver or, for 67, the mainplate.</p>
 <div class="scroll"><table><thead><tr><th>Joint</th><th>Receiver</th><th>Shank Ø<br>mm</th>
 <th>Bore Ø<br>mm</th><th>Pitch<br>mm</th><th>Span<br>mm</th><th>Turns</th>
 <th>Volume<br>mm³</th><th>Finding</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>

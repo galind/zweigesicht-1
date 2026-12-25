@@ -9,6 +9,7 @@ from OCP.GeomAbs import GeomAbs_Cylinder
 from assembly import STEP
 from cut import read_brep
 from geometry import P, items, place
+from fit import neighbor
 from sections import axial, figure, intersector
 from source import AUDIT, OUT, INSTANCES, bbox, number, sha, world, write
 from verify import common, withdraw
@@ -34,7 +35,8 @@ def report():
     data = json.loads((path / "report.json").read_text())
     reopened = json.loads((path / "reopened.json").read_text())
     comparison = json.loads((path / "comparison.json").read_text())
-    assert data["step"] == reopened["step"] == comparison["step"] == digest
+    fits = json.loads((path / "fits.json").read_text())
+    assert data["step"] == reopened["step"] == comparison["step"] == fits["step"] == digest
     assert not data["failures"]
     face_map = json.loads((AUDIT / "face-map.json").read_text())
     assert face_map["step"] == digest
@@ -46,6 +48,7 @@ def report():
             k = pair["screwBody"]
             depths[k] = min(depths.get(k, 1.0), pair["minor"])
     records = []
+    by_key = {j["key"]: j for j in data["joints"]}
     for j in data["joints"]:
         key = j["key"]
         info = reopened["instances"][j["screw"]]
@@ -81,26 +84,34 @@ def report():
                 [1.60, 0.40, 1.40, 0.80],
             )
         if "skip" in j:
-            plate = (
-                j["alignedFeatures"][0]["id"]
-                if key == "67"
-                else next(v["id"] for v in j["alignedFeatures"] if number(v["id"]) == 195)
-            )
-            m = np.linalg.inv(world(j["screw"])) @ world(plate)
+            assert key == "67"
+            proof = fits[key]
             row.update(
                 status="unchanged",
-                notes=j["skip"]
-                + (
-                    ". Diameter matches the mainplate opening."
-                    if key == "11"
-                    else ". Aligned feature is a boss. Source interference preserved."
-                ),
-                sourceCommonMm3=common(before, place(read_brep(AUDIT / "195.brep"), m))[
-                    "volumeMm3"
-                ],
-                seatedCommonMm3=common(before, place(read_brep(path / "195.brep"), m))["volumeMm3"],
+                notes=j["skip"] + ". " + proof["decision"],
+                sourceCommonMm3=proof["sourceAndDerivedCommonMm3"],
+                seatedCommonMm3=proof["sourceAndDerivedCommonMm3"],
+                headToPostAxialGapMm=proof["headToPostAxialGapMm"],
+                headToRelievedPostGapMm=proof["trialHeadToPlateGapMm"],
             )
-            assert abs(row["sourceCommonMm3"] - row["seatedCommonMm3"]) < 1e-6
+            peer = by_key["42"]
+            to_screw = np.linalg.inv(world(j["screw"])) @ world(j["alignedFeatures"][0]["id"])
+            figure(
+                j,
+                [
+                    before,
+                    place(
+                        read_brep(AUDIT / f"{peer['receiver']}.brep"), np.linalg.inv(peer["toHost"])
+                    ),
+                    neighbor(path, peer, "58.1"),
+                ],
+                [
+                    read_brep(path / "occ-67.brep"),
+                    place(read_brep(path / "195.brep"), to_screw),
+                    neighbor(path, j, "47"),
+                ],
+                figures / "joint-67.png",
+            )
             continue
         p = j["pitch"]
         checks = [j["checks"][str(s)] for s in range(4)]
@@ -109,8 +120,20 @@ def report():
         m = np.linalg.inv(j["toHost"])
         b = place(read_brep(path / f"{j['hostBody']}.brep"), m)
         span = measured(j, a, b)
-        assert len(checks) == 4 and seat["original"]["volumeMm3"] > 0
+        assert len(checks) == 4
         notes = seat.get("exception", "")
+        if "restoredBore" in j:
+            assert key == "11" and seat["original"]["volumeMm3"] == 0
+            notes = "Blind bore rebuilt from matching screw uses. Smooth pinion pivot preserved."
+            row.update(
+                sourceBoreMm=j["restoredBore"]["sourceDiameter"],
+                inferredFrom=j["restoredBore"]["peers"],
+                pivotRadialGapMm=fits[key]["radialClearanceMm"],
+                wallAtRootMm=fits[key]["rootWallMm"],
+                wallAtMouthMm=fits[key]["lipWallMm"],
+            )
+        else:
+            assert seat["original"]["volumeMm3"] > 0
         if key in ["54.11", "54.12"]:
             notes = "Secondary conical lead, stop short of transverse drill lips"
         if key in ("48", "51"):
@@ -142,6 +165,7 @@ def report():
             rootClearanceMm=g + (j["minor"] - depths[j["screwBody"]]) / 2,
             originXYZ=world(j["screw"])[:3, 3].tolist(),
             stockOverlapMm=j["engagement"],
+            boreBasis="reconstructed" if "restoredBore" in j else "measured",
             sampledMidDepthSpanMm=span,
             sampledTurns=span / p,
             notes=notes,
@@ -150,9 +174,13 @@ def report():
             withdrawalLiftMm=[x["liftMm"] for x in checks[1:]],
             withdrawalCommonMm3=[x["derived"]["volumeMm3"] for x in checks[1:]],
         )
-        if key in ("73", "33", "54.11", "59.7", "81", "68", "50", "43"):
+        if key in ("11", "73", "33", "54.11", "59.7", "81", "68", "50", "43"):
             old_host = place(read_brep(AUDIT / f"{j['receiver']}.brep"), m)
             original, revised = [before, old_host], [a, b]
+            if key == "11":
+                pinion = neighbor(path, j, "55.2")
+                original.append(pinion)
+                revised.append(pinion)
             if "passage" in j:
                 v = j["passage"]
                 pm = np.linalg.inv(world(j["screw"])) @ world(v["id"])
@@ -198,6 +226,7 @@ def report():
             checks=data,
             assembly=reopened,
             comparison=comparison,
+            fits=fits,
             topology=face_map,
             controls=json.loads((path / "control.json").read_text()),
         ),

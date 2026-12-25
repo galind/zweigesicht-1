@@ -129,58 +129,78 @@ async function visit(derived, inspect) {
     );
     assert.notDeepEqual(moved, result.shankPosition);
     await snap("separated");
-    await page.evaluate(async (id) => {
-      const v = window.viewer;
-      v.patch({ separation: 0 });
-      await v.select(id);
-      v.patch({ isolated: true });
-    }, screw);
-    await settle();
-    const center = await page.evaluate((id) => {
-      const v = window.viewer;
-      const mesh = v.renderParts.get(id).mesh;
-      mesh.updateWorldMatrix(true, false);
-      const target = v.controls.target.clone().set(0, 0, -0.8).applyMatrix4(mesh.matrixWorld);
-      const eye = v.camera.position.clone().set(3.55, 1.3, -1.62).applyMatrix4(mesh.matrixWorld);
-      v.travel = null;
-      v.controls.minDistance = 0.5;
-      v.controls.target.copy(target);
-      v.camera.position.copy(eye);
-      v.camera.up.set(0, 0, 1).transformDirection(mesh.matrixWorld);
-      v.camera.lookAt(target);
-      v.controls.update();
-      v.requestRender();
-      const rect = v.renderer.domElement.getBoundingClientRect();
-      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    }, screw);
-    await settle();
-    await snap("screw-73");
-    await page.mouse.click(center.x, center.y);
-    await settle();
-    assert.deepEqual(
-      await page.evaluate(() => [window.viewer.state.part, window.viewer.state.isolated]),
-      [screw, false],
-    );
-    await page.evaluate(async (id) => {
-      const v = window.viewer;
-      await v.select(id);
-      v.patch({ isolated: true });
-    }, host);
-    await settle();
-    await page.evaluate((id) => {
-      const v = window.viewer;
-      const mesh = v.renderParts.get(id).mesh;
-      mesh.updateWorldMatrix(true, false);
-      v.travel = null;
-      v.controls.target.set(0, 0, -1.23).applyMatrix4(mesh.matrixWorld);
-      v.camera.position.set(1.02, 0.38, 1.33).applyMatrix4(mesh.matrixWorld);
-      v.camera.up.set(0, 1, 0).transformDirection(mesh.matrixWorld);
-      v.camera.lookAt(v.controls.target);
-      v.controls.update();
-      v.requestRender();
-    }, screw);
-    await settle();
-    await snap("bore-73");
+    const picked = [];
+    for (const key of ["73", "11"]) {
+      const screw = ids.find((k) => k.endsWith("83_" + key));
+      const pivot = key === "11";
+      await page.evaluate(async (id) => {
+        const v = window.viewer;
+        v.patch({ separation: 0 });
+        await v.select(id);
+        v.patch({ isolated: true });
+      }, screw);
+      await settle();
+      const center = await page.evaluate(
+        ({ id, pivot }) => {
+          const v = window.viewer;
+          const mesh = v.renderParts.get(id).mesh;
+          mesh.updateWorldMatrix(true, false);
+          const target = v.controls.target
+            .clone()
+            .set(0, 0, pivot ? -0.25 : -0.8)
+            .applyMatrix4(mesh.matrixWorld);
+          const eye = v.camera.position
+            .clone()
+            .set(pivot ? 2.24 : 3.55, pivot ? 0.81 : 1.3, pivot ? -0.78 : -1.62)
+            .applyMatrix4(mesh.matrixWorld);
+          v.travel = null;
+          v.controls.minDistance = 0.5;
+          v.controls.target.copy(target);
+          v.camera.position.copy(eye);
+          v.camera.up.set(0, 0, 1).transformDirection(mesh.matrixWorld);
+          v.camera.lookAt(target);
+          v.controls.update();
+          v.requestRender();
+          const rect = v.renderer.domElement.getBoundingClientRect();
+          return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        },
+        { id: screw, pivot },
+      );
+      await settle();
+      await snap("screw-" + key);
+      await page.mouse.click(center.x, center.y);
+      await settle();
+      assert.deepEqual(
+        await page.evaluate(() => [window.viewer.state.part, window.viewer.state.isolated]),
+        [screw, false],
+      );
+      await page.evaluate(async (id) => {
+        const v = window.viewer;
+        await v.select(id);
+        v.patch({ isolated: true });
+      }, host);
+      await settle();
+      await page.evaluate(
+        ({ id, pivot }) => {
+          const v = window.viewer;
+          const mesh = v.renderParts.get(id).mesh;
+          mesh.updateWorldMatrix(true, false);
+          v.travel = null;
+          v.controls.target.set(0, 0, pivot ? -0.18 : -1.23).applyMatrix4(mesh.matrixWorld);
+          v.camera.position
+            .set(pivot ? 0.85 : 1.02, 0.38, pivot ? 1.6 : 1.33)
+            .applyMatrix4(mesh.matrixWorld);
+          v.camera.up.set(0, 1, 0).transformDirection(mesh.matrixWorld);
+          v.camera.lookAt(v.controls.target);
+          v.controls.update();
+          v.requestRender();
+        },
+        { id: screw, pivot },
+      );
+      await settle();
+      await snap("bore-" + key);
+      picked.push(screw);
+    }
     const catalog = await page.evaluate(async () => {
       const v = window.viewer;
       await v.loadCatalog();
@@ -192,15 +212,19 @@ async function visit(derived, inspect) {
           (p) => p.mesh.userData.caseSurfaceRecovery,
         ).length,
         smooth: [...v.renderParts.values()]
-          .filter((p) => ["83_11", "83_67"].some((s) => p.source.id.endsWith(s)))
+          .filter((p) => p.source.id.endsWith("83_67"))
           .map((p) => p.mesh.geometry.index.count / 3),
       };
     });
     assert.ok(
-      catalog.loaded && !catalog.error && catalog.count === 365 && catalog.recoveredLugs > 0,
+      catalog.loaded &&
+        !catalog.error &&
+        catalog.count === 365 &&
+        catalog.recoveredLugs > 0 &&
+        catalog.smooth.length === 1,
       JSON.stringify(catalog),
     );
-    report.runs.at(-1).inspection = { moved, picked: screw, catalog };
+    report.runs.at(-1).inspection = { moved, picked, catalog };
   } catch (e) {
     await snap("failure").catch(() => {});
     console.log((await page.locator("body").innerText()).slice(0, 500), report.errors);

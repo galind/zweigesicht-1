@@ -62,7 +62,7 @@ def verify(workers=5):
     groups(js)
     rows = {j["key"]: j for j in js}
     checked = [j for j in js if "host" in j]
-    checked.sort(key=lambda j: j["key"] not in ("73", "33", "54.11", "54.12", "81"))
+    checked.sort(key=lambda j: j["key"] not in ("11", "73", "33", "54.11", "54.12", "81"))
     with ProcessPoolExecutor(workers) as pool:
         futures = {
             pool.submit(check, j, root, sample): (j["key"], sample)

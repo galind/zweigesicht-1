@@ -11,6 +11,8 @@
   "externalRootFlatP": 0.19,
   "internalRootFlatP": 0.20,
   "phaseTurns": 0.173,
+  "pivotBoreBasis": "Joint 11 only. Infer the minor diameter from all other receivers of the same screw. Preserve the pivot and drill apex. The 45 degree entry is illustrative.",
+  "pivotEntryExtraRadiusP": 0.125,
   "engagementBasis": "Measure overlap of coaxial source cylinders. Actual bearing length and preload unknown. Short under-head runout and tool travel past open ends are illustrative.",
   "radialBasis": "Assumed secondary conical lead on dial screws only. Avoid the transverse hole drill lips at -1.0, preserve the original terminal point.",
   "radialStop": -0.955,
