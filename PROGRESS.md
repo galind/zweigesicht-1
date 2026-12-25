@@ -12,16 +12,24 @@ three counterparts. The rebuilt blind bore preserves the pinion pivot and
 drill point. The reopened assembly passed the placement, modified solid
 and sampled withdrawal checks.
 
-Screw 67 remains smooth. Its shank intersects a solid post and the model
-shows no support for its head. Identify the intended seat from an assembly
-drawing before changing this joint. Review the existing shoulder overlap
-at 81, short engagements and assumed thread specifications against maker
-drawings before mechanical use.
-
 The loopback Explorer loads the derivative with `?threads=1`. The default
 assets are unchanged. CAD, captures, measurements and checks remain in
 ignored local folders. Vercel Git deployment is disabled for
 `codex/threaded-movement`. Release gates still apply.
+
+### Open mechanical review — screws 67, 68 and 81
+
+- [ ] **67 — Unthreaded.** The shank intersects a solid post and the head
+  has no visible support. Confirm the intended bore and head seat from an
+  assembly drawing before changing the CAD.
+- [ ] **68 — Threaded, short engagement.** Check the engaged length against
+  the maker’s specification for this joint.
+- [ ] **81 — Threaded, shoulder interference.** Check the original shoulder
+  and seat dimensions against the drawing and resolve the overlap outside
+  the threaded region.
+
+Before mechanical use, verify the assumed thread specifications against
+maker drawings.
 
 ## Explorer performance review — 14 December 2026
 
